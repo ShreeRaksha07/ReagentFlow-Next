@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { BatchSchema, batchSchema } from "@/lib/validations/batch";
 import { useInventory } from "@/lib/store/inventory-context";
@@ -37,7 +37,7 @@ export function BatchFormDialog({
   const {
     register,
     handleSubmit,
-    watch,
+    control,
     setValue,
     setError,
     reset,
@@ -62,7 +62,7 @@ export function BatchFormDialog({
     },
   });
 
-  const selectedChemId = watch("chemicalId");
+  const selectedChemId = useWatch({ control, name: "chemicalId" });
 
   useEffect(() => {
     const chem = chemicals.find((c) => c.id === selectedChemId);

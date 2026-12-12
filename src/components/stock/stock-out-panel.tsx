@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { AlertTriangle, CheckCircle2, PackageMinus, Sparkles } from "lucide-react";
@@ -36,7 +36,10 @@ export function StockOutPanel({ defaultChemicalId }: { defaultChemicalId?: strin
     [chemicals]
   );
 
-  const [allocationsMap, setAllocationsMap] = useState<Record<string, number>>({});
+  const [allocationOverride, setAllocationOverride] = useState<{
+  key: string;
+  values: Record<string, number>;
+  } | null>(null);
   const [allocationError, setAllocationError] = useState<string | null>(null);
   const [pendingSubmit, setPendingSubmit] = useState<{
     values: StockOutFormValues;
@@ -46,7 +49,7 @@ export function StockOutPanel({ defaultChemicalId }: { defaultChemicalId?: strin
   const {
     register,
     handleSubmit,
-    watch,
+    control,
     setValue,
     reset,
     formState: { errors },
@@ -62,8 +65,8 @@ export function StockOutPanel({ defaultChemicalId }: { defaultChemicalId?: strin
     },
   });
 
-  const chemicalId = watch("chemicalId");
-  const requiredQuantity = Number(watch("requiredQuantity") || 0);
+  const chemicalId = useWatch({ control, name: "chemicalId" });
+  const requiredQuantity = Number(useWatch({ control, name: "requiredQuantity" }) || 0);
   const selectedChemical = chemicals.find((c) => c.id === chemicalId);
 
   useEffect(() => {
@@ -91,26 +94,31 @@ export function StockOutPanel({ defaultChemicalId }: { defaultChemicalId?: strin
     if (requiredQuantity <= 0) return { allocations: [], shortfall: 0 };
     return computeFefoAllocations(eligibleBatches, requiredQuantity);
   }, [eligibleBatches, requiredQuantity]);
+   // Derive default FEFO allocations without synchronizing state in an effect
+  const allocationKey = JSON.stringify([
+    chemicalId,
+    requiredQuantity,
+    fefoSuggestion.allocations,
+  ]);
 
-  // Auto-populate FEFO allocations whenever chemical or required quantity changes
-  useEffect(() => {
+  const defaultAllocationsMap = useMemo(() => {
     const next: Record<string, number> = {};
-    for (const a of fefoSuggestion.allocations) {
-      next[a.batchId] = a.quantity;
-    }
-    setAllocationsMap(next);
-    setAllocationError(null);
-  }, [chemicalId, requiredQuantity, fefoSuggestion.allocations]);
 
+    for (const allocation of fefoSuggestion.allocations) {
+      next[allocation.batchId] = allocation.quantity;
+    }
+
+    return next;
+  }, [fefoSuggestion.allocations]);
+
+  const allocationsMap =
+    allocationOverride?.key === allocationKey
+      ? allocationOverride.values
+      : defaultAllocationsMap;
   const applyFefoSuggestion = () => {
-    const next: Record<string, number> = {};
-    for (const a of fefoSuggestion.allocations) {
-      next[a.batchId] = a.quantity;
-    }
-    setAllocationsMap(next);
-    setAllocationError(null);
+  setAllocationOverride(null);
+  setAllocationError(null);
   };
-
   const totalAllocated = useMemo(
     () =>
       Number(
@@ -354,10 +362,15 @@ export function StockOutPanel({ defaultChemicalId }: { defaultChemicalId?: strin
                                     0,
                                     Number(e.target.value || 0)
                                   );
-                                  setAllocationsMap((prev) => ({
-                                    ...prev,
-                                    [b.id]: num,
-                                  }));
+                                  setAllocationOverride((prev) => ({
+                                    key: allocationKey,
+                                    values: {
+                                      ...(prev?.key === allocationKey
+                                        ?prev.values
+                                        : defaultAllocationsMap),
+                                      [b.id]: num,
+                                    },
+            }));
                                   setAllocationError(null);
                                 }}
                                 className="h-8 w-24 rounded border border-slate-300 px-2 text-right font-mono text-xs focus:border-[#0f2942] focus:outline-none"

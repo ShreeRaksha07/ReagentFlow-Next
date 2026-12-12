@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { PackagePlus } from "lucide-react";
@@ -41,7 +41,7 @@ export function StockInPanel({ defaultChemicalId }: { defaultChemicalId?: string
   const {
     register,
     handleSubmit,
-    watch,
+    control,
     setValue,
     reset,
     formState: { errors },
@@ -63,8 +63,8 @@ export function StockInPanel({ defaultChemicalId }: { defaultChemicalId?: string
     },
   });
 
-  const chemicalId = watch("chemicalId");
-  const mode = watch("mode");
+  const chemicalId = useWatch({ control, name: "chemicalId" });
+  const mode = useWatch({ control, name: "mode" });
   const selectedChemical = chemicals.find((c) => c.id === chemicalId);
 
   const chemicalBatches = useMemo(

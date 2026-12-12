@@ -179,7 +179,7 @@ export function DataTable<T>({
                         <button
                           type="button"
                           onClick={() => handleSort(col)}
-                          aria-description="Sortable"
+                          title={`Sort by ${col.header}`}
                           className={cn(
                             "flex min-h-[40px] w-full items-center gap-1.5 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#0f2942] cursor-pointer",
                             col.align === "right" && "justify-end",

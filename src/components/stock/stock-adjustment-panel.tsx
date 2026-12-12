@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Check, Scale, ShieldAlert, X } from "lucide-react";
@@ -58,7 +58,7 @@ export function StockAdjustmentPanel() {
   const {
     register,
     handleSubmit,
-    watch,
+    control,
     setValue,
     reset,
     formState: { errors },
@@ -72,8 +72,8 @@ export function StockAdjustmentPanel() {
     },
   });
 
-  const selectedBatchId = watch("batchId");
-  const adjustedQty = Number(watch("adjustedQuantity") ?? 0);
+  const selectedBatchId = useWatch({ control, name: "batchId" });
+  const adjustedQty = Number(useWatch({ control, name: "adjustedQuantity" }) ?? 0);
   const selectedBatch = batches.find((b) => b.id === selectedBatchId);
 
   useEffect(() => {
