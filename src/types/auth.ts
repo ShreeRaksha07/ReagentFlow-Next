@@ -21,6 +21,13 @@ export interface LoginCredentials {
   rememberMe?: boolean;
 }
 
+export interface RegisterCredentials {
+  name: string;
+  email: string;
+  password: string;
+  department?: string;
+}
+
 export interface AuthSession {
   user: AuthUser;
   accessToken: string;

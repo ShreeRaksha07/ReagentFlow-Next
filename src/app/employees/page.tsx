@@ -25,6 +25,7 @@ export default function EmployeesPage() {
     auditLogs,
     settings,
     permissions,
+    isMockMode,
     toggleEmployeeStatus,
   } = useInventory();
   const { addToast } = useToast();
@@ -180,7 +181,8 @@ export default function EmployeesPage() {
             title="Employee & Role Management"
             description="Admin-provisioned employee directory, RBAC role assignments, and account activity oversight."
             actions={
-              permissions.canManageEmployees && (
+              permissions.canManageEmployees &&
+              isMockMode && (
                 <Button
                   onClick={() => {
                     setEditing(null);
@@ -261,17 +263,28 @@ export default function EmployeesPage() {
               toggleTarget?.status === "Active" ? "Deactivate Account" : "Activate Account"
             }
             variant={toggleTarget?.status === "Active" ? "destructive" : "default"}
-            onConfirm={() => {
+            onConfirm={async () => {
               if (!toggleTarget) return;
-              toggleEmployeeStatus(toggleTarget.id);
-              addToast({
-                title: "Account Status Updated",
-                description: `${toggleTarget.fullName} is now ${
-                  toggleTarget.status === "Active" ? "Inactive" : "Active"
-                }.`,
-                variant: "info",
-              });
-              setToggleTarget(null);
+              try {
+                await toggleEmployeeStatus(toggleTarget.id);
+                addToast({
+                  title: "Account Status Updated",
+                  description: `${toggleTarget.fullName} is now ${
+                    toggleTarget.status === "Active" ? "Inactive" : "Active"
+                  }.`,
+                  variant: "info",
+                });
+                setToggleTarget(null);
+              } catch (err) {
+                addToast({
+                  title: "Action Failed",
+                  description:
+                    err instanceof Error
+                      ? err.message
+                      : "Unable to update employee account status.",
+                  variant: "error",
+                });
+              }
             }}
           />
 

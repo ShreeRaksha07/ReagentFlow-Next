@@ -277,6 +277,16 @@ export default function LoginPage() {
                 </Button>
               </form>
 
+              <p className="mt-4 text-center text-xs text-slate-500">
+                New laboratory employee?{" "}
+                <Link
+                  href="/register"
+                  className="font-semibold text-[#0f2942] hover:underline"
+                >
+                  Create an account
+                </Link>
+              </p>
+
               {/* Demo role quick-access (mock mode only) */}
               {isMockMode && (
                 <div className="mt-6 border-t border-slate-200 pt-5">

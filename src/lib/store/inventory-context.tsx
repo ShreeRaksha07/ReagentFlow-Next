@@ -27,6 +27,7 @@ import {
   InventoryAlert,
   InventoryDocument,
   LoginCredentials,
+  RegisterCredentials,
   RolePermissions,
   StockAdjustmentPayload,
   StockInPayload,
@@ -59,6 +60,7 @@ import {
 import { getTodayIso } from "@/lib/utils/date";
 import {
   API_CONFIG,
+  AUTH_SESSION_CLEARED_EVENT,
   alertService,
   auditService,
   authService,
@@ -67,6 +69,8 @@ import {
   clearStoredAuthSession,
   documentService,
   employeeService,
+  getStoredRefreshToken,
+  getStoredToken,
   persistStoredAuthSession,
   readStoredAuthSession,
   settingsService,
@@ -140,6 +144,7 @@ interface InventoryContextValue {
 
   // Auth operations
   login: (credentials: LoginCredentials) => Promise<AuthSession>;
+  register: (credentials: RegisterCredentials) => Promise<AuthSession>;
   loginWithDemoRole: (role: UserRole) => Promise<AuthSession>;
   logout: () => void;
 
@@ -169,8 +174,8 @@ interface InventoryContextValue {
 
   // Employee operations
   addEmployee: (values: EmployeeFormValues) => Employee;
-  updateEmployee: (id: string, values: EmployeeFormValues) => void;
-  toggleEmployeeStatus: (id: string) => void;
+  updateEmployee: (id: string, values: EmployeeFormValues) => Promise<void>;
+  toggleEmployeeStatus: (id: string) => Promise<void>;
 
   // Document operations
   uploadDocument: (values: DocumentUploadValues) => InventoryDocument;
@@ -228,6 +233,13 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
     return () => {
       active = false;
     };
+  }, []);
+
+  // Clear React session immediately if apiRequest invalidates storage after a failed refresh
+  useEffect(() => {
+    const handleCleared = () => setSession(null);
+    window.addEventListener(AUTH_SESSION_CLEARED_EVENT, handleCleared);
+    return () => window.removeEventListener(AUTH_SESSION_CLEARED_EVENT, handleCleared);
   }, []);
 
   // Load live data from Django REST API when mock mode is disabled and user is authenticated
@@ -428,6 +440,15 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
     [db.employees, createAuditEntry]
   );
 
+  const registerAccount = useCallback(
+    async (credentials: RegisterCredentials) => {
+      const nextSession = await authService.register(credentials);
+      persistSession(nextSession, true);
+      return nextSession;
+    },
+    []
+  );
+
   const loginWithDemoRole = useCallback(
     async (role: UserRole) => {
       const nextSession = await authService.loginWithDemoRole(role, db.employees);
@@ -455,13 +476,16 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
   );
 
   const logout = useCallback(() => {
-    const refresh = session?.refreshToken;
+    const refresh = session?.refreshToken ?? getStoredRefreshToken() ?? undefined;
+    const access = session?.accessToken ?? getStoredToken() ?? undefined;
     setSession(null);
     clearStoredAuthSession();
     if (!API_CONFIG.useMockData) {
-      authService.logout(refresh).catch(() => {});
+      authService.logout(refresh, access).catch(() => {
+        // Local session is already cleared; ignore backend/network errors
+      });
     }
-  }, [session?.refreshToken]);
+  }, [session?.refreshToken, session?.accessToken]);
 
   // Chemical methods
   const addChemical = useCallback(
@@ -1176,7 +1200,25 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
   );
 
   const updateEmployee = useCallback(
-    (id: string, values: EmployeeFormValues) => {
+    async (id: string, values: EmployeeFormValues) => {
+      if (!API_CONFIG.useMockData) {
+        const existing = db.employees.find((e) => e.id === id);
+        let updated = existing;
+        if (!existing || existing.role !== values.role) {
+          updated = await employeeService.updateRole(id, values.role);
+        }
+        if (existing && existing.status !== values.status) {
+          updated = await employeeService.updateStatus(id, values.status === "Active");
+        }
+        if (updated) {
+          setDb((prev) => ({
+            ...prev,
+            employees: prev.employees.map((e) => (e.id === id ? updated! : e)),
+          }));
+        }
+        return;
+      }
+
       setDb((prev) => {
         const existing = prev.employees.find((e) => e.id === id);
         if (!existing) return prev;
@@ -1199,11 +1241,23 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
         };
       });
     },
-    [createAuditEntry]
+    [createAuditEntry, db.employees]
   );
 
   const toggleEmployeeStatus = useCallback(
-    (id: string) => {
+    async (id: string) => {
+      if (!API_CONFIG.useMockData) {
+        const existing = db.employees.find((e) => e.id === id);
+        if (!existing) return;
+        const nextActive = existing.status !== "Active";
+        const updated = await employeeService.updateStatus(id, nextActive);
+        setDb((prev) => ({
+          ...prev,
+          employees: prev.employees.map((e) => (e.id === id ? updated : e)),
+        }));
+        return;
+      }
+
       setDb((prev) => {
         const existing = prev.employees.find((e) => e.id === id);
         if (!existing) return prev;
@@ -1228,7 +1282,7 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
         };
       });
     },
-    [createAuditEntry]
+    [createAuditEntry, db.employees]
   );
 
   // Document methods
@@ -1348,6 +1402,7 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
     alerts,
     unreadAlertCount,
     login,
+    register: registerAccount,
     loginWithDemoRole,
     logout,
     addChemical,

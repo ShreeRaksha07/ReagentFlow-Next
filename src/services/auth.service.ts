@@ -1,6 +1,21 @@
-import { AuthSession, AuthUser, Employee, LoginCredentials, UserRole } from "@/types";
-import { API_CONFIG, ApiError, apiRequest, getStoredRefreshToken } from "./api";
+import {
+  AuthSession,
+  AuthUser,
+  Employee,
+  LoginCredentials,
+  RegisterCredentials,
+  UserRole,
+} from "@/types";
+import {
+  API_CONFIG,
+  ApiError,
+  apiRequest,
+  getStoredRefreshToken,
+  getStoredToken,
+} from "./api";
 import { demoAuth } from "./demo-auth";
+
+let logoutPromise: Promise<void> | null = null;
 
 interface DjangoJwtCreateResponse {
   access: string;
@@ -44,6 +59,34 @@ export const authService = {
     };
   },
 
+  async register(credentials: RegisterCredentials): Promise<AuthSession> {
+    if (API_CONFIG.useMockData) {
+      throw new ApiError(
+        "Self-registration requires the Django backend (set NEXT_PUBLIC_USE_MOCK_DATA=false).",
+        400
+      );
+    }
+
+    const res = await apiRequest<DjangoJwtCreateResponse>("/auth/register/", {
+      method: "POST",
+      body: {
+        name: credentials.name.trim(),
+        email: credentials.email.trim().toLowerCase(),
+        password: credentials.password,
+        department: credentials.department?.trim() ?? "",
+      },
+    });
+
+    const user = res.user ?? (await this.getCurrentUser(res.access));
+    return {
+      user,
+      accessToken: res.access,
+      refreshToken: res.refresh,
+      expiresAt:
+        res.expiresAt ?? new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString(),
+    };
+  },
+
   async loginWithDemoRole(
     role: UserRole,
     employees: Employee[]
@@ -78,14 +121,23 @@ export const authService = {
     });
   },
 
-  async logout(refresh?: string): Promise<void> {
+  async logout(refresh?: string, accessToken?: string): Promise<void> {
     if (API_CONFIG.useMockData) return;
-    const token = refresh ?? getStoredRefreshToken();
-    if (!token) return;
-    await apiRequest<void>("/auth/logout/", {
+    if (logoutPromise) return logoutPromise;
+
+    const refreshToken = refresh ?? getStoredRefreshToken();
+    const token = accessToken ?? getStoredToken() ?? undefined;
+    if (!refreshToken || !token) return;
+
+    logoutPromise = apiRequest<void>("/auth/logout/", {
       method: "POST",
-      body: { refresh: token },
+      body: { refresh: refreshToken },
+      token,
+    }).finally(() => {
+      logoutPromise = null;
     });
+
+    return logoutPromise;
   },
 
   async requestPasswordReset(

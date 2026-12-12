@@ -1,4 +1,5 @@
 export const AUTH_STORAGE_KEY = "rf_auth_session";
+export const AUTH_SESSION_CLEARED_EVENT = "rf:auth-session-cleared";
 
 export const API_CONFIG = {
   baseUrl: process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000/api/v1",
@@ -31,6 +32,7 @@ interface RequestOptions {
   headers?: Record<string, string>;
   token?: string | null;
   responseType?: ResponseType;
+  _retried?: boolean;
 }
 
 export interface StoredAuthSession {
@@ -94,6 +96,11 @@ export function clearStoredAuthSession(): void {
   } catch {
     // Ignore storage errors
   }
+  try {
+    window.dispatchEvent(new Event(AUTH_SESSION_CLEARED_EVENT));
+  } catch {
+    // Ignore event dispatch errors
+  }
 }
 
 export function getStoredToken(): string | null {
@@ -102,6 +109,80 @@ export function getStoredToken(): string | null {
 
 export function getStoredRefreshToken(): string | null {
   return readStoredAuthSession()?.refreshToken ?? null;
+}
+
+function updateStoredTokens(accessToken: string, refreshToken?: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    const localRaw = window.localStorage.getItem(AUTH_STORAGE_KEY);
+    if (localRaw) {
+      const parsed = JSON.parse(localRaw) as StoredAuthSession;
+      window.localStorage.setItem(
+        AUTH_STORAGE_KEY,
+        JSON.stringify({
+          ...parsed,
+          accessToken,
+          ...(refreshToken ? { refreshToken } : {}),
+        })
+      );
+      return;
+    }
+    const sessionRaw = window.sessionStorage.getItem(AUTH_STORAGE_KEY);
+    if (sessionRaw) {
+      const parsed = JSON.parse(sessionRaw) as StoredAuthSession;
+      window.sessionStorage.setItem(
+        AUTH_STORAGE_KEY,
+        JSON.stringify({
+          ...parsed,
+          accessToken,
+          ...(refreshToken ? { refreshToken } : {}),
+        })
+      );
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+let refreshPromise: Promise<string | null> | null = null;
+
+async function refreshAccessToken(): Promise<string | null> {
+  if (refreshPromise) return refreshPromise;
+  const refresh = getStoredRefreshToken();
+  if (!refresh) {
+    clearStoredAuthSession();
+    return null;
+  }
+
+  refreshPromise = (async () => {
+    try {
+      const res = await fetch(`${API_CONFIG.baseUrl}/auth/jwt/refresh/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh }),
+      });
+      if (!res.ok) {
+        // Clear session only for authentication/token errors, not transient 5xx server errors
+        if (res.status === 400 || res.status === 401 || res.status === 403) {
+          clearStoredAuthSession();
+        }
+        return null;
+      }
+      const data = (await res.json()) as { access?: string; refresh?: string };
+      if (!data.access) {
+        clearStoredAuthSession();
+        return null;
+      }
+      updateStoredTokens(data.access, data.refresh);
+      return data.access;
+    } catch {
+      return null;
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+
+  return refreshPromise;
 }
 
 export function normalizeApiError(error: unknown): ApiError {
@@ -122,6 +203,7 @@ export async function apiRequest<T>(
     headers = {},
     token,
     responseType = "json",
+    _retried = false,
   } = options;
   const authToken = token ?? getStoredToken();
   const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
@@ -144,6 +226,26 @@ export async function apiRequest<T>(
             : JSON.stringify(body),
       signal: controller.signal,
     });
+
+    if (
+      !API_CONFIG.useMockData &&
+      response.status === 401 &&
+      !_retried &&
+      !token &&
+      Boolean(authToken) &&
+      !endpoint.startsWith("/auth/jwt/") &&
+      !endpoint.startsWith("/auth/register/") &&
+      !endpoint.startsWith("/auth/logout/")
+    ) {
+      const nextToken = await refreshAccessToken();
+      if (nextToken) {
+        return apiRequest<T>(endpoint, {
+          ...options,
+          token: nextToken,
+          _retried: true,
+        });
+      }
+    }
 
     if (!response.ok) {
       let detail = `Request failed with status ${response.status}`;

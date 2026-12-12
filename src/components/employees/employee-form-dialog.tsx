@@ -28,8 +28,9 @@ export function EmployeeFormDialog({
   onOpenChange: (open: boolean) => void;
   editingEmployee?: Employee | null;
 }) {
-  const { employees, addEmployee, updateEmployee } = useInventory();
+  const { employees, isMockMode, addEmployee, updateEmployee } = useInventory();
   const { addToast } = useToast();
+  const profileReadOnly = !isMockMode && Boolean(editingEmployee);
 
   const {
     register,
@@ -81,7 +82,7 @@ export function EmployeeFormDialog({
     }
   }, [open, editingEmployee, reset]);
 
-  const onSubmit = (values: EmployeeFormSchema) => {
+  const onSubmit = async (values: EmployeeFormSchema) => {
     const dupId = employees.find(
       (e) =>
         e.employeeId.toLowerCase() === values.employeeId.toLowerCase() &&
@@ -108,22 +109,31 @@ export function EmployeeFormDialog({
       return;
     }
 
-    if (editingEmployee) {
-      updateEmployee(editingEmployee.id, values);
+    try {
+      if (editingEmployee) {
+        await updateEmployee(editingEmployee.id, values);
+        addToast({
+          title: "Employee Updated",
+          description: `${values.fullName} (${values.employeeId}) updated.`,
+          variant: "success",
+        });
+      } else {
+        addEmployee(values);
+        addToast({
+          title: "Employee Provisioned",
+          description: `${values.fullName} added. Activation credentials are managed securely by backend auth.`,
+          variant: "success",
+        });
+      }
+      onOpenChange(false);
+    } catch (err) {
       addToast({
-        title: "Employee Updated",
-        description: `${values.fullName} (${values.employeeId}) updated.`,
-        variant: "success",
-      });
-    } else {
-      addEmployee(values);
-      addToast({
-        title: "Employee Provisioned",
-        description: `${values.fullName} added. Activation credentials are managed securely by backend auth.`,
-        variant: "success",
+        title: "Update Failed",
+        description:
+          err instanceof Error ? err.message : "Unable to save employee changes.",
+        variant: "error",
       });
     }
-    onOpenChange(false);
   };
 
   return (
@@ -144,6 +154,7 @@ export function EmployeeFormDialog({
               id="emp-id"
               placeholder="e.g. EMP-1052"
               spellCheck={false}
+              disabled={profileReadOnly}
               hasError={Boolean(errors.employeeId)}
               {...register("employeeId")}
             />
@@ -157,6 +168,7 @@ export function EmployeeFormDialog({
             <Input
               id="emp-name"
               placeholder="e.g. Dr. Sameer Joshi"
+              disabled={profileReadOnly}
               hasError={Boolean(errors.fullName)}
               {...register("fullName")}
             />
@@ -172,6 +184,7 @@ export function EmployeeFormDialog({
               type="email"
               spellCheck={false}
               placeholder="name@avianpure.com"
+              disabled={profileReadOnly}
               hasError={Boolean(errors.email)}
               {...register("email")}
             />
@@ -186,6 +199,7 @@ export function EmployeeFormDialog({
               id="emp-user"
               spellCheck={false}
               placeholder="e.g. sameer.qc"
+              disabled={profileReadOnly}
               hasError={Boolean(errors.username)}
               {...register("username")}
             />
@@ -199,6 +213,7 @@ export function EmployeeFormDialog({
             <Input
               id="emp-dept"
               placeholder="e.g. Quality Control (QC)"
+              disabled={profileReadOnly}
               hasError={Boolean(errors.department)}
               {...register("department")}
             />
@@ -212,6 +227,7 @@ export function EmployeeFormDialog({
             <Input
               id="emp-desig"
               placeholder="e.g. QC Microbiologist"
+              disabled={profileReadOnly}
               hasError={Boolean(errors.designation)}
               {...register("designation")}
             />
