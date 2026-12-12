@@ -39,3 +39,79 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# ==============================
+# Environment variables and secrets
+# ==============================
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+
+# ==============================
+# Python / Django backend
+# ==============================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+ENV/
+env/
+
+# Django generated files
+*.log
+local_settings.py
+db.sqlite3
+db.sqlite3-journal
+media/
+staticfiles/
+
+# ==============================
+# Next.js frontend
+# ==============================
+node_modules/
+.next/
+out/
+build/
+dist/
+.turbo/
+
+# ==============================
+# TypeScript
+# ==============================
+*.tsbuildinfo
+next-env.d.ts
+
+# ==============================
+# Testing and coverage
+# ==============================
+.coverage
+htmlcov/
+.pytest_cache/
+.nyc_output/
+
+# ==============================
+# IDE and editor
+# ==============================
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ==============================
+# Operating system
+# ==============================
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# ==============================
+# Temporary files
+# ==============================
+*.tmp
+*.bak
+*.temp
