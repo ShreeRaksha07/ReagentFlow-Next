@@ -183,7 +183,7 @@ export function EmployeeFormDialog({
               id="emp-email"
               type="email"
               spellCheck={false}
-              placeholder="name@avianpure.com"
+              placeholder="name@sakthipoultry.com"
               disabled={profileReadOnly}
               hasError={Boolean(errors.email)}
               {...register("email")}

@@ -28,6 +28,23 @@ export interface RegisterCredentials {
   department?: string;
 }
 
+export interface RegistrationResult {
+  detail: string;
+  emailDelivery: "sent" | "failed";
+  user: AuthUser;
+}
+
+export interface EmailVerificationResult {
+  detail: string;
+  isEmailVerified: boolean;
+  accountActive: boolean;
+}
+
+export interface ResendVerificationResult {
+  detail: string;
+  emailDelivery: "sent" | "failed" | "unknown";
+}
+
 export interface AuthSession {
   user: AuthUser;
   accessToken: string;

@@ -22,6 +22,7 @@ import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { ChemicalFormDialog } from "@/components/chemicals/chemical-form-dialog";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/form-controls";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 function ChemicalsContent() {
   const searchParams = useSearchParams();
@@ -34,6 +35,7 @@ function ChemicalsContent() {
     toggleArchiveChemical,
   } = useInventory();
   const { addToast } = useToast();
+  const { t } = useLanguage();
 
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
@@ -66,7 +68,7 @@ function ChemicalsContent() {
   const columns: DataTableColumn<ChemicalWithMetrics>[] = [
     {
       key: "name",
-      header: "Chemical",
+      header: t("table.chemical"),
       sortValue: (r) => r.name,
       cell: (r) => (
         <div className="min-w-[200px]">
@@ -82,13 +84,13 @@ function ChemicalsContent() {
     },
     {
       key: "category",
-      header: "Category",
+      header: t("table.category"),
       sortValue: (r) => r.category,
       cell: (r) => <span className="text-xs text-slate-700">{r.category}</span>,
     },
     {
       key: "unit",
-      header: "Unit",
+      header: t("table.unit"),
       sortValue: (r) => r.unit,
       cell: (r) => <span className="font-mono text-xs">{r.unit}</span>,
     },
@@ -136,13 +138,13 @@ function ChemicalsContent() {
     },
     {
       key: "status",
-      header: "Status",
+      header: t("table.status"),
       sortValue: (r) => r.status,
       cell: (r) => <ChemicalStatusBadge status={r.status} />,
     },
     {
       key: "actions",
-      header: "Actions",
+      header: t("table.actions"),
       align: "right",
       cell: (r) => (
         <div className="flex items-center justify-end gap-1">
@@ -191,8 +193,8 @@ function ChemicalsContent() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Chemical Inventory Master"
-        description="Manage registered laboratory reagents, poultry disinfectants, safety profiles, and minimum stock thresholds."
+        title={t("chemicals.title")}
+        description={t("chemicals.description")}
         actions={
           permissions.canManageChemicals && (
             <Button
@@ -202,7 +204,7 @@ function ChemicalsContent() {
               }}
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
-              Add Chemical
+              {t("chemicals.add")}
             </Button>
           )
         }
@@ -215,7 +217,7 @@ function ChemicalsContent() {
         getRowId={(r) => r.id}
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder="Search by name, code, or category..."
+        searchPlaceholder={t("chemicals.search")}
         pageSize={settings.employeePreferences.tablePageSize}
         filterControls={
           <>
@@ -225,7 +227,7 @@ function ChemicalsContent() {
               onChange={(e) => setCategoryFilter(e.target.value)}
               className="w-48"
             >
-              <option value="ALL">All Categories</option>
+              <option value="ALL">{t("dashboard.allCategories")}</option>
               {settings.chemicalCategories.map((cat) => (
                 <option key={cat} value={cat}>
                   {cat}
@@ -251,8 +253,8 @@ function ChemicalsContent() {
         emptyState={
           <EmptyState
             icon={<FlaskConical className="h-5 w-5" aria-hidden="true" />}
-            title="No chemicals match these filters"
-            description="Adjust your search query or category/status filters, or register a new chemical."
+            title={t("chemicals.empty")}
+            description={t("chemicals.emptyDescription")}
           />
         }
       />

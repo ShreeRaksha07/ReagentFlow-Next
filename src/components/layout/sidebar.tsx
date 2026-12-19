@@ -16,13 +16,14 @@ import {
   Layers,
   LayoutDashboard,
   Settings,
-  ShieldCheck,
   Users,
   X,
 } from "lucide-react";
 import { NavItemConfig, SIDEBAR_NAV_ITEMS } from "@/lib/constants/navigation";
 import { useInventory } from "@/lib/store/inventory-context";
 import { cn } from "@/lib/utils/cn";
+import { useLanguage } from "@/lib/i18n/language-context";
+import { Brand } from "./brand";
 
 function NavIcon({ iconKey }: { iconKey: NavItemConfig["iconKey"] }) {
   const cls = "h-4 w-4 shrink-0";
@@ -66,7 +67,8 @@ export function Sidebar({
   onCloseMobile,
 }: SidebarProps) {
   const pathname = usePathname();
-  const { currentUser, unreadAlertCount, settings } = useInventory();
+  const { currentUser, unreadAlertCount } = useInventory();
+  const { t } = useLanguage();
 
   const visibleItems = SIDEBAR_NAV_ITEMS.filter(
     (item) => !currentUser || item.roles.includes(currentUser.role)
@@ -84,7 +86,7 @@ export function Sidebar({
             key={item.href}
             href={item.href}
             onClick={onCloseMobile}
-            title={isCollapsed ? item.label : undefined}
+            title={isCollapsed ? t(item.labelKey) : undefined}
             aria-current={isActive ? "page" : undefined}
             className={cn(
               "group flex items-center justify-between rounded-md px-2.5 py-2 text-sm font-medium transition-colors",
@@ -96,7 +98,7 @@ export function Sidebar({
           >
             <span className="flex items-center gap-2.5 min-w-0">
               <NavIcon iconKey={item.iconKey} />
-              {!isCollapsed && <span className="truncate">{item.label}</span>}
+              {!isCollapsed && <span className="truncate">{t(item.labelKey)}</span>}
             </span>
             {!isCollapsed && showAlertCount && (
               <span
@@ -127,19 +129,7 @@ export function Sidebar({
       >
         <div className="flex h-15 items-center justify-between border-b border-slate-200 px-3.5">
           <Link href="/dashboard" className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[#0f2942] text-white">
-              <ShieldCheck className="h-4.5 w-4.5" aria-hidden="true" />
-            </div>
-            {!collapsed && (
-              <div className="min-w-0">
-                <p className="truncate text-sm font-bold tracking-tight text-[#0f2942]">
-                  ReagentFlow
-                </p>
-                <p className="truncate text-[10px] font-medium text-slate-500">
-                  {settings.company.facilityCode} · Poultry QC
-                </p>
-              </div>
-            )}
+            <Brand compact={collapsed} />
           </Link>
           <button
             type="button"
@@ -184,15 +174,7 @@ export function Sidebar({
             className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col bg-white shadow-2xl"
           >
             <div className="flex h-15 items-center justify-between border-b border-slate-200 px-4">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-md bg-[#0f2942] text-white">
-                  <ShieldCheck className="h-4.5 w-4.5" aria-hidden="true" />
-                </div>
-                <div>
-                  <p className="text-sm font-bold text-[#0f2942]">ReagentFlow</p>
-                  <p className="text-[10px] text-slate-500">Poultry QC Inventory</p>
-                </div>
-              </div>
+              <Brand />
               <button
                 type="button"
                 onClick={onCloseMobile}

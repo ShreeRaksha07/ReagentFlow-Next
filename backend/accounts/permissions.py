@@ -2,33 +2,30 @@ from rest_framework.permissions import SAFE_METHODS, BasePermission
 
 
 class IsActiveAuthenticated(BasePermission):
-    """Requires an authenticated, active, email-verified, and admin-approved user."""
+    """Requires an authenticated active user without email/approval gating."""
 
     def has_permission(self, request, view):
         return bool(
             request.user
             and request.user.is_authenticated
             and request.user.is_active
-            and getattr(request.user, "is_email_verified", False)
-            and getattr(request.user, "approval_status", None) == "APPROVED"
+            and getattr(request.user, "approval_status", None)
+            != "REJECTED"
         )
 
 
 class IsAdminRole(IsActiveAuthenticated):
-    """Full access for ADMIN users only."""
+    """Temporary: ADMIN role is inactive; QC_MANAGER is the current elevated role."""
 
     def has_permission(self, request, view):
-        return super().has_permission(request, view) and request.user.role == "ADMIN"
+        return super().has_permission(request, view) and request.user.role == "QC_MANAGER"
 
 
 class IsQCManagerOrAdmin(IsActiveAuthenticated):
     """Access for ADMIN and QC_MANAGER users."""
 
     def has_permission(self, request, view):
-        return super().has_permission(request, view) and request.user.role in {
-            "ADMIN",
-            "QC_MANAGER",
-        }
+        return super().has_permission(request, view) and request.user.role == "QC_MANAGER"
 
 
 class IsStaffOrAbove(IsActiveAuthenticated):
@@ -36,7 +33,6 @@ class IsStaffOrAbove(IsActiveAuthenticated):
 
     def has_permission(self, request, view):
         return super().has_permission(request, view) and request.user.role in {
-            "ADMIN",
             "QC_MANAGER",
             "STAFF",
         }
@@ -52,8 +48,8 @@ class IsViewerReadOnlyOrStaffWrite(IsActiveAuthenticated):
         if not super().has_permission(request, view):
             return False
         if request.method in SAFE_METHODS:
-            return request.user.role in {"ADMIN", "QC_MANAGER", "STAFF", "VIEWER"}
-        return request.user.role in {"ADMIN", "QC_MANAGER", "STAFF"}
+            return request.user.role in {"QC_MANAGER", "STAFF", "VIEWER"}
+        return request.user.role in {"QC_MANAGER", "STAFF"}
 
 
 class IsViewerReadOnlyOrManagerWrite(IsActiveAuthenticated):
@@ -66,5 +62,5 @@ class IsViewerReadOnlyOrManagerWrite(IsActiveAuthenticated):
         if not super().has_permission(request, view):
             return False
         if request.method in SAFE_METHODS:
-            return request.user.role in {"ADMIN", "QC_MANAGER", "STAFF", "VIEWER"}
-        return request.user.role in {"ADMIN", "QC_MANAGER"}
+            return request.user.role in {"QC_MANAGER", "STAFF", "VIEWER"}
+        return request.user.role == "QC_MANAGER"

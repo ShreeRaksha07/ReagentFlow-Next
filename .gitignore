@@ -48,6 +48,7 @@ next-env.d.ts
 !.env.example
 backend/.env
 backend/.env.*
+!backend/.env.example
 
 # ==============================
 # Python / Django backend

@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label, Select, Textarea } from "@/components/ui/form-controls";
 import { formatDisplayDate } from "@/lib/utils/date";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 function BatchesContent() {
   const searchParams = useSearchParams();
@@ -32,6 +33,7 @@ function BatchesContent() {
     toggleQuarantineBatch,
   } = useInventory();
   const { addToast } = useToast();
+  const { t } = useLanguage();
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState(initialStatus);
@@ -62,7 +64,7 @@ function BatchesContent() {
   const columns: DataTableColumn<BatchWithDetails>[] = [
     {
       key: "batchNumber",
-      header: "Batch No.",
+      header: t("table.batch"),
       sortValue: (r) => r.batchNumber,
       cell: (r) => (
         <div>
@@ -84,7 +86,7 @@ function BatchesContent() {
     },
     {
       key: "chemicalName",
-      header: "Chemical",
+      header: t("table.chemical"),
       sortValue: (r) => r.chemicalName,
       cell: (r) => (
         <div className="min-w-[180px]">
@@ -100,7 +102,7 @@ function BatchesContent() {
     },
     {
       key: "supplierName",
-      header: "Supplier",
+      header: t("table.supplier"),
       sortValue: (r) => r.supplierName,
       cell: (r) => <span className="text-xs text-slate-600">{r.supplierName}</span>,
     },
@@ -153,19 +155,19 @@ function BatchesContent() {
     },
     {
       key: "storageLocation",
-      header: "Location",
+      header: t("table.location"),
       sortValue: (r) => r.storageLocation,
       cell: (r) => <span className="text-xs text-slate-600">{r.storageLocation}</span>,
     },
     {
       key: "status",
-      header: "Status",
+      header: t("table.status"),
       sortValue: (r) => r.status,
       cell: (r) => <BatchStatusBadge status={r.status} />,
     },
     {
       key: "actions",
-      header: "Actions",
+      header: t("table.actions"),
       align: "right",
       cell: (r) => (
         <div className="flex items-center justify-end gap-1">
@@ -205,13 +207,13 @@ function BatchesContent() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Batch Management (FEFO)"
-        description="Lot-level expiry tracking, quarantine controls, and First-Expiry-First-Out (FEFO) issue priority."
+        title={t("batches.title")}
+        description={t("batches.description")}
         actions={
           permissions.canRegisterBatches && (
             <Button onClick={() => setRegisterOpen(true)}>
               <Plus className="h-4 w-4" aria-hidden="true" />
-              Register Batch
+              {t("batches.register")}
             </Button>
           )
         }
@@ -224,7 +226,7 @@ function BatchesContent() {
         getRowId={(r) => r.id}
         searchValue={search}
         onSearchChange={setSearch}
-        searchPlaceholder="Search batch number, chemical, supplier..."
+        searchPlaceholder={t("batches.search")}
         defaultSortKey="expiryDate"
         defaultSortDir="ascending"
         pageSize={settings.employeePreferences.tablePageSize}

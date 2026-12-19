@@ -8,10 +8,12 @@ import { getTodayIso } from "@/lib/utils/date";
 import { Sidebar } from "./sidebar";
 import { Topbar } from "./topbar";
 import { Breadcrumbs } from "./breadcrumbs";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { isHydrated, isMockMode, currentUser } = useInventory();
+  const { t } = useLanguage();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -27,7 +29,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="flex flex-col items-center gap-3 text-center">
           <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#0f2942] border-t-transparent" />
           <p className="text-xs font-medium text-slate-600">
-            Loading QC Inventory Workspace...
+            {t("common.loading")}
           </p>
         </div>
       </div>

@@ -36,6 +36,7 @@ import {
 } from "@/components/ui/form-controls";
 import { formatDisplayDate } from "@/lib/utils/date";
 import { documentService } from "@/services";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 type UploadSchema = z.infer<typeof documentUploadSchema>;
 
@@ -71,6 +72,7 @@ export default function DocumentsPage() {
     deleteDocument,
   } = useInventory();
   const { addToast } = useToast();
+  const { t } = useLanguage();
 
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
@@ -234,7 +236,7 @@ export default function DocumentsPage() {
   const columns: DataTableColumn<InventoryDocument>[] = [
     {
       key: "name",
-      header: "Document Name",
+      header: t("table.document"),
       sortValue: (r) => r.name,
       cell: (r) => (
         <div className="min-w-[200px]">
@@ -295,7 +297,7 @@ export default function DocumentsPage() {
     },
     {
       key: "actions",
-      header: "Actions",
+      header: t("table.actions"),
       align: "right",
       cell: (r) => (
         <div className="flex items-center justify-end gap-1">
@@ -337,8 +339,8 @@ export default function DocumentsPage() {
     <AppShell>
       <div className="space-y-5">
         <PageHeader
-          title="QC Document Center"
-          description="Safety Data Sheets (SDS), purchase invoices, certificates of analysis (COA), and inspection records."
+          title={t("documents.title")}
+          description={t("documents.description")}
           actions={
             permissions.canUploadDocuments && (
               <Button onClick={() => setUploadOpen(true)}>
@@ -376,8 +378,8 @@ export default function DocumentsPage() {
           emptyState={
             <EmptyState
               icon={<FileText className="h-5 w-5" aria-hidden="true" />}
-              title="No documents found"
-              description="Upload an SDS, invoice, or COA or adjust your category filter."
+              title={t("common.noResults")}
+              description={t("documents.description")}
             />
           }
         />

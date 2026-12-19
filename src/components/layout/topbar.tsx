@@ -18,13 +18,16 @@ import { UserRole } from "@/types";
 import { GlobalSearch } from "./global-search";
 import { NotificationsPopover } from "./notifications-popover";
 import { RoleBadge } from "@/components/shared/status-badge";
+import { useLanguage } from "@/lib/i18n/language-context";
+import { LanguageSelector } from "./language-selector";
 
-const DEMO_ROLES: UserRole[] = ["ADMIN", "QC_MANAGER", "STAFF", "VIEWER"];
+const DEMO_ROLES: UserRole[] = ["QC_MANAGER", "STAFF", "VIEWER"];
 
 export function Topbar({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }) {
   const router = useRouter();
   const { currentUser, logout, loginWithDemoRole, settings } = useInventory();
   const { addToast } = useToast();
+  const { t } = useLanguage();
   const [menuOpen, setMenuOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -90,6 +93,7 @@ export function Topbar({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }) {
       </div>
 
       <div className="flex items-center gap-2.5">
+        <LanguageSelector compact />
         <NotificationsPopover />
 
         <div ref={dropdownRef} className="relative">
@@ -162,7 +166,7 @@ export function Topbar({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }) {
                   className="flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
                 >
                   <Settings className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-                  Preferences & Settings
+                  {t("common.settings")}
                 </Link>
                 <button
                   type="button"
@@ -170,7 +174,7 @@ export function Topbar({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }) {
                   className="flex w-full items-center gap-2 px-3.5 py-2 text-left text-xs font-medium text-red-600 hover:bg-red-50 cursor-pointer"
                 >
                   <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                  Sign Out
+                  {t("common.logout")}
                 </button>
               </div>
             </div>

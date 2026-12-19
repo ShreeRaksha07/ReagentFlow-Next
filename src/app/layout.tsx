@@ -3,6 +3,8 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ToastProvider } from "@/lib/store/toast-context";
 import { InventoryProvider } from "@/lib/store/inventory-context";
+import { LanguageProvider } from "@/lib/i18n/language-context";
+import { UIPreferencesProvider } from "@/lib/i18n/ui-preferences-context";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -15,9 +17,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "ReagentFlow | Poultry QC Chemical Inventory Management",
+  title: "SAKTHI POULTRY | Chemical Inventory Management System",
   description:
-    "Enterprise Chemical Inventory, FEFO Batch Tracking, and Quality Control Compliance System for Poultry Operations.",
+    "Chemical inventory, FEFO batch tracking, and quality control system for Sakthi Poultry operations.",
 };
 
 export default function RootLayout({
@@ -31,9 +33,13 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-slate-50 text-slate-900">
-        <ToastProvider>
-          <InventoryProvider>{children}</InventoryProvider>
-        </ToastProvider>
+        <LanguageProvider>
+          <UIPreferencesProvider>
+            <ToastProvider>
+              <InventoryProvider>{children}</InventoryProvider>
+            </ToastProvider>
+          </UIPreferencesProvider>
+        </LanguageProvider>
       </body>
     </html>
   );

@@ -15,8 +15,9 @@ import { EmployeeFormDialog } from "@/components/employees/employee-form-dialog"
 import { Dialog } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Select } from "@/components/ui/form-controls";
+import { Label, Select, Textarea } from "@/components/ui/form-controls";
 import { formatDateTime } from "@/lib/utils/date";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 export default function EmployeesPage() {
   const {
@@ -27,8 +28,10 @@ export default function EmployeesPage() {
     permissions,
     isMockMode,
     toggleEmployeeStatus,
+    updateEmployeeApproval,
   } = useInventory();
   const { addToast } = useToast();
+  const { t } = useLanguage();
 
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("ALL");
@@ -36,10 +39,11 @@ export default function EmployeesPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Employee | null>(null);
   const [toggleTarget, setToggleTarget] = useState<Employee | null>(null);
+  const [approvalTarget, setApprovalTarget] = useState<Employee | null>(null);
+  const [rejectionReason, setRejectionReason] = useState("");
   const [activityEmployee, setActivityEmployee] = useState<Employee | null>(null);
 
-  const canAccessPage =
-    currentUser?.role === "ADMIN" || currentUser?.role === "QC_MANAGER";
+  const canAccessPage = currentUser?.role === "QC_MANAGER";
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -74,7 +78,7 @@ export default function EmployeesPage() {
     },
     {
       key: "fullName",
-      header: "Employee",
+      header: t("table.employee"),
       sortValue: (r) => r.fullName,
       cell: (r) => (
         <div>
@@ -96,13 +100,13 @@ export default function EmployeesPage() {
     },
     {
       key: "role",
-      header: "Role",
+      header: t("table.role"),
       sortValue: (r) => r.role,
       cell: (r) => <RoleBadge role={r.role} />,
     },
     {
       key: "status",
-      header: "Status",
+      header: t("table.status"),
       sortValue: (r) => r.status,
       cell: (r) => (
         <Badge variant={r.status === "Active" ? "success" : "neutral"}>
@@ -111,8 +115,32 @@ export default function EmployeesPage() {
       ),
     },
     {
+      key: "approvalStatus",
+      header: t("employees.approval"),
+      sortValue: (r) => r.approvalStatus ?? "",
+      cell: (r) => (
+        <Badge
+          variant={
+            r.approvalStatus === "APPROVED"
+              ? "success"
+              : r.approvalStatus === "REJECTED"
+                ? "neutral"
+                : "warning"
+          }
+        >
+          {r.approvalStatus === "PENDING_APPROVAL"
+            ? t("employees.pendingApproval")
+            : r.approvalStatus === "APPROVED"
+              ? t("employees.approved")
+              : r.approvalStatus === "REJECTED"
+                ? t("employees.rejected")
+                : t("common.status")}
+        </Badge>
+      ),
+    },
+    {
       key: "actions",
-      header: "Actions",
+      header: t("table.actions"),
       align: "right",
       cell: (r) => (
         <div className="flex items-center justify-end gap-1">
@@ -127,6 +155,23 @@ export default function EmployeesPage() {
           </Button>
           {permissions.canManageEmployees && (
             <>
+              {currentUser?.role === "QC_MANAGER" &&
+                r.approvalStatus === "PENDING_APPROVAL" && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  title={t("employees.reviewApproval")}
+                  onClick={() => {
+                    setApprovalTarget(r);
+                    setRejectionReason("");
+                  }}
+                >
+                  <UserCheck className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
+                  <span className="sr-only">
+                    {t("employees.reviewApproval")} {r.fullName}
+                  </span>
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 size="sm"
@@ -172,14 +217,14 @@ export default function EmployeesPage() {
     <AppShell>
       {!canAccessPage ? (
         <RoleRestrictedNotice
-          allowedRoles={["ADMIN", "QC_MANAGER"]}
+          allowedRoles={["QC_MANAGER"]}
           moduleName="Employee Management"
         />
       ) : (
         <div className="space-y-5">
           <PageHeader
-            title="Employee & Role Management"
-            description="Admin-provisioned employee directory, RBAC role assignments, and account activity oversight."
+            title={t("employees.title")}
+            description={t("employees.description")}
             actions={
               permissions.canManageEmployees &&
               isMockMode && (
@@ -214,7 +259,6 @@ export default function EmployeesPage() {
                   className="w-40"
                 >
                   <option value="ALL">All Roles</option>
-                  <option value="ADMIN">Admin</option>
                   <option value="QC_MANAGER">QC Manager</option>
                   <option value="STAFF">Staff</option>
                   <option value="VIEWER">Viewer</option>
@@ -287,6 +331,88 @@ export default function EmployeesPage() {
               }
             }}
           />
+
+          <Dialog
+            open={Boolean(approvalTarget)}
+            onOpenChange={(open) => !open && setApprovalTarget(null)}
+            title={`${t("employees.reviewTitle")} — ${approvalTarget?.fullName ?? ""}`}
+            description={t("employees.approvalDescription")}
+            maxWidthClass="max-w-md"
+          >
+            <div className="space-y-4">
+              <p className="text-xs leading-relaxed text-slate-600">
+                {t("employees.approvalExplanation")}
+              </p>
+              <div>
+                <Label htmlFor="approval-rejection-reason">
+                  {t("employees.rejectionReason")}
+                </Label>
+                <Textarea
+                  id="approval-rejection-reason"
+                  rows={3}
+                  value={rejectionReason}
+                  onChange={(event) => setRejectionReason(event.target.value)}
+                  placeholder={t("employees.rejectionPlaceholder")}
+                />
+              </div>
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button
+                  variant="outline"
+                  onClick={async () => {
+                    if (!approvalTarget) return;
+                    try {
+                      await updateEmployeeApproval(approvalTarget.id, "APPROVED");
+                      addToast({
+                        title: t("employees.approvedToast"),
+                        description: `${approvalTarget.fullName} ${t("employees.approvedToastDescription")}`,
+                        variant: "success",
+                      });
+                      setApprovalTarget(null);
+                    } catch (err) {
+                      addToast({
+                        title: t("employees.approvalFailed"),
+                        description:
+                          err instanceof Error ? err.message : "Unable to approve employee.",
+                        variant: "error",
+                      });
+                    }
+                  }}
+                >
+                  <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                  {t("employees.approveAccount")}
+                </Button>
+                <Button
+                  variant="destructive"
+                  disabled={!rejectionReason.trim()}
+                  onClick={async () => {
+                    if (!approvalTarget) return;
+                    try {
+                      await updateEmployeeApproval(
+                        approvalTarget.id,
+                        "REJECTED",
+                        rejectionReason.trim()
+                      );
+                      addToast({
+                        title: t("employees.rejectedToast"),
+                        description: `${approvalTarget.fullName} ${t("employees.rejectedToastDescription")}`,
+                        variant: "info",
+                      });
+                      setApprovalTarget(null);
+                    } catch (err) {
+                      addToast({
+                        title: t("employees.rejectionFailed"),
+                        description:
+                          err instanceof Error ? err.message : "Unable to reject employee.",
+                        variant: "error",
+                      });
+                    }
+                  }}
+                >
+                  {t("employees.rejectAccount")}
+                </Button>
+              </div>
+            </div>
+          </Dialog>
 
           <Dialog
             open={Boolean(activityEmployee)}

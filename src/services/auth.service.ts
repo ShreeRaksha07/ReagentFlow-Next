@@ -1,9 +1,12 @@
 import {
   AuthSession,
   AuthUser,
+  EmailVerificationResult,
   Employee,
   LoginCredentials,
+  RegistrationResult,
   RegisterCredentials,
+  ResendVerificationResult,
   UserRole,
 } from "@/types";
 import {
@@ -16,6 +19,24 @@ import {
 import { demoAuth } from "./demo-auth";
 
 let logoutPromise: Promise<void> | null = null;
+
+const DEVICE_STORAGE_KEY = "rf_device_id";
+
+function getOrCreateDeviceId(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    const existing = window.localStorage.getItem(DEVICE_STORAGE_KEY);
+    if (existing) return existing;
+    const generated =
+      typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+    window.localStorage.setItem(DEVICE_STORAGE_KEY, generated);
+    return generated;
+  } catch {
+    return "";
+  }
+}
 
 interface DjangoJwtCreateResponse {
   access: string;
@@ -38,11 +59,14 @@ export const authService = {
       return demoAuth.login(credentials, employees);
     }
 
+    const deviceId = getOrCreateDeviceId();
     const tokenRes = await apiRequest<DjangoJwtCreateResponse>("/auth/jwt/create/", {
       method: "POST",
+      headers: deviceId ? { "X-Device-ID": deviceId } : undefined,
       body: {
         identifier: credentials.identifier.trim(),
         password: credentials.password,
+        deviceId,
       },
     });
 
@@ -59,7 +83,7 @@ export const authService = {
     };
   },
 
-  async register(credentials: RegisterCredentials): Promise<AuthSession> {
+  async register(credentials: RegisterCredentials): Promise<RegistrationResult> {
     if (API_CONFIG.useMockData) {
       throw new ApiError(
         "Self-registration requires the Django backend (set NEXT_PUBLIC_USE_MOCK_DATA=false).",
@@ -67,7 +91,7 @@ export const authService = {
       );
     }
 
-    const res = await apiRequest<DjangoJwtCreateResponse>("/auth/register/", {
+    return apiRequest<RegistrationResult>("/auth/register/", {
       method: "POST",
       body: {
         name: credentials.name.trim(),
@@ -76,15 +100,32 @@ export const authService = {
         department: credentials.department?.trim() ?? "",
       },
     });
+  },
 
-    const user = res.user ?? (await this.getCurrentUser(res.access));
-    return {
-      user,
-      accessToken: res.access,
-      refreshToken: res.refresh,
-      expiresAt:
-        res.expiresAt ?? new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString(),
-    };
+  async verifyEmail(token: string): Promise<EmailVerificationResult> {
+    if (API_CONFIG.useMockData) {
+      throw new ApiError(
+        "Email verification requires the Django backend (set NEXT_PUBLIC_USE_MOCK_DATA=false).",
+        400
+      );
+    }
+    return apiRequest<EmailVerificationResult>("/auth/verify-email/", {
+      method: "POST",
+      body: { token },
+    });
+  },
+
+  async resendVerification(email: string): Promise<ResendVerificationResult> {
+    if (API_CONFIG.useMockData) {
+      throw new ApiError(
+        "Resending verification requires the Django backend (set NEXT_PUBLIC_USE_MOCK_DATA=false).",
+        400
+      );
+    }
+    return apiRequest<ResendVerificationResult>("/auth/resend-verification/", {
+      method: "POST",
+      body: { email: email.trim().toLowerCase() },
+    });
   },
 
   async loginWithDemoRole(
@@ -142,14 +183,22 @@ export const authService = {
 
   async requestPasswordReset(
     email: string,
-    employeeId: string
+    newPassword: string,
+    confirmPassword: string
   ): Promise<{ message: string }> {
     if (API_CONFIG.useMockData) {
-      return demoAuth.requestPasswordReset(email, employeeId);
+      throw new ApiError(
+        "Password reset requires the Django backend.",
+        400
+      );
     }
     return apiRequest<{ message: string }>("/auth/password-reset/", {
       method: "POST",
-      body: { email, employee_id: employeeId },
+      body: {
+        email: email.trim().toLowerCase(),
+        new_password: newPassword,
+        confirm_password: confirmPassword,
+      },
     });
   },
 };

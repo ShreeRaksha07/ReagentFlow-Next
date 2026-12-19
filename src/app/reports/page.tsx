@@ -21,6 +21,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input, Label, Select } from "@/components/ui/form-controls";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 interface ReportTableModel {
   headers: string[];
@@ -31,6 +32,7 @@ export default function ReportsPage() {
   const { chemicals, batches, transactions, suppliers, settings, isMockMode, isHydrated } =
     useInventory();
   const { addToast } = useToast();
+  const { t } = useLanguage();
 
   const [selectedReport, setSelectedReport] = useState<ReportId>("current-stock");
   const [dateFromOverride, setDateFromOverride] = useState<string | null>(null);
@@ -420,8 +422,8 @@ export default function ReportsPage() {
     <AppShell>
       <div className="space-y-5">
         <PageHeader
-          title="Reports & Compliance Analytics"
-          description="Generate, filter, print, and export standardized QC inventory and consumption reports."
+          title={t("reports.title")}
+          description={t("reports.description")}
           actions={
             <>
               <Button variant="outline" size="sm" onClick={handleExportExcel}>

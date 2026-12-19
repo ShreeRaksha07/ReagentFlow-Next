@@ -1,4 +1,5 @@
 import hashlib
+import hmac
 import logging
 import secrets
 from datetime import timedelta
@@ -20,14 +21,22 @@ from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 
 from audit.models import AuditLog
 
-from .models import EmailVerificationToken, EmployeeSession
+
+from .models import (
+    EmailVerificationToken,
+    EmployeeSession,
+    PasswordResetToken,
+    RecognizedDevice,
+)
 from .permissions import IsActiveAuthenticated, IsAdminRole, IsQCManagerOrAdmin
 from .serializers import (
+    EmployeeApprovalUpdateSerializer,
     EmailLoginSerializer,
-    EmployeeRejectSerializer,
     EmployeeRoleUpdateSerializer,
     EmployeeSessionSerializer,
     EmployeeStatusUpdateSerializer,
+    PasswordResetConfirmSerializer,
+    PasswordResetRequestSerializer,
     RegisterSerializer,
     ResendVerificationSerializer,
     UserPreferencesSerializer,
@@ -35,9 +44,12 @@ from .serializers import (
     VerifyEmailSerializer,
 )
 from .throttles import (
+    PasswordResetConfirmRateThrottle,
+    PasswordResetRequestRateThrottle,
     RegisterRateThrottle,
     ResendVerificationRateThrottle,
     VerifyEmailRateThrottle,
+
 )
 
 User = get_user_model()
@@ -75,18 +87,32 @@ def _hash_token(raw_token: str) -> str:
     return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
 
 
-def _send_verification_email(recipient_email: str, full_name: str, raw_token: str) -> None:
-    verify_url = f"{settings.FRONTEND_BASE_URL.rstrip('/')}/verify-email?token={raw_token}"
+def _device_identifier_hash(raw_identifier: str) -> str:
+    salt = getattr(settings, "DEVICE_FINGERPRINT_SALT", "")
+    return hmac.new(
+        salt.encode("utf-8"),
+        raw_identifier.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+
+
+def _send_verification_email(
+    recipient_email: str,
+    full_name: str,
+    raw_token: str,
+    user_id: int,
+) -> bool:
+    verify_url = f"{settings.FRONTEND_BASE_URL.rstrip('/')}/verify-email#token={raw_token}"
     subject = "Sakthi Poultry - Verify your employee email address"
     message = (
         f"Hello {full_name},\n\n"
         "Thank you for registering with Sakthi Poultry Chemical Inventory Management System.\n"
         f"Please verify your email address using the link below (valid for {settings.EMAIL_VERIFICATION_EXPIRY_HOURS} hours):\n\n"
         f"{verify_url}\n\n"
-        "After email verification, an Administrator must approve your account before you can sign in.\n"
+        "After email verification, your account must be approved by an administrator before you can sign in.\n"
     )
     try:
-        send_mail(
+        sent_count = send_mail(
             subject=subject,
             message=message,
             from_email=settings.DEFAULT_FROM_EMAIL,
@@ -94,10 +120,20 @@ def _send_verification_email(recipient_email: str, full_name: str, raw_token: st
             fail_silently=False,
         )
     except Exception:
-        logger.exception("Failed to send verification email to %s", recipient_email)
+        logger.exception(
+            "Verification email delivery failed for user_id=%s",
+            user_id,
+        )
+        return False
+
+    if sent_count != 1:
+        logger.warning("Verification email was not accepted for delivery for user_id=%s", user_id)
+        return False
+    logger.info("Verification email accepted for delivery for user_id=%s", user_id)
+    return True
 
 
-def _issue_verification_token_and_send_email(user) -> None:
+def _issue_verification_token(user) -> str:
     now = timezone.now()
     EmailVerificationToken.objects.filter(
         user=user,
@@ -114,11 +150,7 @@ def _issue_verification_token_and_send_email(user) -> None:
         expires_at=expires_at,
     )
 
-    full_name = f"{user.first_name} {user.last_name}".strip() or user.username
-    recipient_email = user.email
-    transaction.on_commit(
-        lambda: _send_verification_email(recipient_email, full_name, raw_token)
-    )
+    return raw_token
 
 
 def _expire_stale_sessions() -> None:
@@ -143,22 +175,19 @@ class RegisterView(APIView):
         serializer.is_valid(raise_exception=True)
         with transaction.atomic():
             user = serializer.save()
-            _issue_verification_token_and_send_email(user)
             _record_audit(
                 user=user,
                 action=AuditLog.Action.OTHER,
                 entity_type="Employee",
                 entity_id=str(user.pk),
-                description=f"Employee registered account ({user.email}) with role {user.role}; awaiting email verification.",
+                description=f"Employee registered account ({user.email}) successfully with role {user.role}.",
                 request=request,
-                metadata={
-                    "role": user.role,
-                    "approval_status": user.approval_status,
-                },
+                metadata={"role": user.role},
             )
         return Response(
             {
-                "detail": "Registration successful. Please check your email to verify your account before Administrator approval.",
+                "detail": "Account created successfully.",
+                "emailDelivery": "not_applicable",
                 "user": UserProfileSerializer(user).data,
             },
             status=status.HTTP_201_CREATED,
@@ -192,25 +221,38 @@ class VerifyEmailView(APIView):
             token_obj.save(update_fields=["used_at"])
 
             user = token_obj.user
+            if user.is_email_verified:
+                return Response(
+                    {"detail": "This email address is already verified."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
             user.is_email_verified = True
-            if user.approval_status == User.ApprovalStatus.PENDING_EMAIL:
+            update_fields = ["is_email_verified"]
+            if user.registration_activation_pending:
                 user.approval_status = User.ApprovalStatus.PENDING_APPROVAL
-            user.save(update_fields=["is_email_verified", "approval_status"])
+                update_fields.append("approval_status")
+            user.save(update_fields=update_fields)
 
             _record_audit(
                 user=user,
                 action=AuditLog.Action.OTHER,
                 entity_type="Employee",
                 entity_id=str(user.pk),
-                description=f"Email verified for {user.email}; account is now {user.approval_status}.",
+                description=f"Email verified for {user.email}.",
                 request=request,
-                metadata={"approval_status": user.approval_status},
+                metadata={"is_active": user.is_active},
             )
 
         return Response(
             {
-                "detail": "Email verified successfully. Your account is now pending Administrator approval.",
-                "approvalStatus": user.approval_status,
+                "detail": (
+                    "Email verified successfully. Your account is awaiting administrator approval."
+                    if user.registration_activation_pending
+                    else "Email verified successfully. Your account is not active."
+                ),
+                "isEmailVerified": True,
+                "accountActive": user.is_active,
             },
             status=status.HTTP_200_OK,
         )
@@ -225,22 +267,41 @@ class ResendVerificationView(APIView):
         serializer.is_valid(raise_exception=True)
         email = serializer.validated_data["email"].strip().lower()
 
+        delivery = None
+        email_delivery = "unknown"
         with transaction.atomic():
             user = (
                 User.objects.select_for_update()
                 .filter(email__iexact=email)
                 .first()
             )
-            if (
-                user is not None
-                and not user.is_email_verified
-                and user.approval_status == User.ApprovalStatus.PENDING_EMAIL
-            ):
-                _issue_verification_token_and_send_email(user)
+            if user is not None and not user.is_email_verified:
+                raw_token = _issue_verification_token(user)
+                full_name = f"{user.first_name} {user.last_name}".strip() or user.username
+                delivery = (user.pk, user.email, full_name, raw_token)
+
+        if delivery is not None:
+            user_id, recipient_email, full_name, raw_token = delivery
+            email_sent = _send_verification_email(
+                recipient_email,
+                full_name,
+                raw_token,
+                user_id,
+            )
+            email_delivery = "sent" if email_sent else "failed"
 
         return Response(
             {
-                "detail": "If an unverified account exists for that email, a new verification link has been sent."
+                "detail": (
+                    "Verification email sent successfully."
+                    if email_delivery == "sent"
+                    else (
+                        "The verification email could not be delivered. Please try again later."
+                        if email_delivery == "failed"
+                        else "Request processed. If an eligible unverified account exists, check your inbox."
+                    )
+                ),
+                "emailDelivery": email_delivery,
             },
             status=status.HTTP_200_OK,
         )
@@ -259,6 +320,17 @@ class EmailLoginView(APIView):
             return Response({"detail": detail}, status=status.HTTP_401_UNAUTHORIZED)
 
         user = serializer.validated_data["user"]
+        raw_device_identifier = (
+            request.headers.get("X-Device-ID")
+            or request.data.get("deviceId")
+            or ""
+        ).strip()
+        device_hash = (
+            _device_identifier_hash(raw_device_identifier)
+            if raw_device_identifier
+            else ""
+        )
+        new_device = False
         refresh = RefreshToken.for_user(user)
         refresh_lifetime = settings.SIMPLE_JWT.get(
             "REFRESH_TOKEN_LIFETIME", timedelta(days=7)
@@ -274,7 +346,19 @@ class EmailLoginView(APIView):
                 status=EmployeeSession.Status.ACTIVE,
                 ip_address=_get_client_ip(request),
                 user_agent=(request.META.get("HTTP_USER_AGENT", "") or "")[:255],
+                device_identifier_hash=device_hash,
             )
+            if device_hash:
+                recognized, created = RecognizedDevice.objects.get_or_create(
+                    user=user,
+                    identifier_hash=device_hash,
+                    defaults={
+                        "label": (request.META.get("HTTP_USER_AGENT", "") or "")[:100],
+                    },
+                )
+                if not created:
+                    recognized.save(update_fields=["last_seen_at"])
+                new_device = created
             _record_audit(
                 user=user,
                 action=AuditLog.Action.LOGIN,
@@ -284,6 +368,26 @@ class EmailLoginView(APIView):
                 request=request,
                 metadata={"role": user.role},
             )
+
+        if new_device:
+            try:
+                send_mail(
+                    subject="Sakthi Poultry - New Device Sign-in",
+                    message=(
+                        "Hello,\n\n"
+                        "A successful sign-in to your Sakthi Poultry account was detected "
+                        "from a previously unrecognized device.\n"
+                        "If this was not you, contact your administrator immediately.\n"
+                    ),
+                    from_email=settings.DEFAULT_FROM_EMAIL,
+                    recipient_list=[user.email],
+                    fail_silently=False,
+                )
+            except Exception:
+                logger.exception(
+                    "New-device notification delivery failed for user_id=%s",
+                    user.pk,
+                )
 
         return Response(
             {
@@ -495,124 +599,10 @@ class EmployeeListView(generics.ListAPIView):
         return qs
 
 
-class PendingEmployeesView(generics.ListAPIView):
-    permission_classes = [IsAdminRole]
-    serializer_class = UserProfileSerializer
-
-    def get_queryset(self):
-        return User.objects.filter(
-            approval_status=User.ApprovalStatus.PENDING_APPROVAL
-        ).order_by("-date_joined")
-
-
 class EmployeeDetailView(generics.RetrieveAPIView):
     permission_classes = [IsQCManagerOrAdmin]
     serializer_class = UserProfileSerializer
     queryset = User.objects.all()
-
-
-class ApproveEmployeeView(APIView):
-    permission_classes = [IsAdminRole]
-
-    def post(self, request, pk: int):
-        target = get_object_or_404(User, pk=pk)
-
-        if target.pk == request.user.pk:
-            return Response(
-                {"detail": "You cannot approve your own account."},
-                status=status.HTTP_403_FORBIDDEN,
-            )
-
-        if not target.is_email_verified:
-            return Response(
-                {"detail": "Employee must verify their email address before approval."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        if target.approval_status != User.ApprovalStatus.PENDING_APPROVAL:
-            return Response(
-                {
-                    "detail": f"Employee cannot be approved from status '{target.approval_status}'."
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        with transaction.atomic():
-            target.approval_status = User.ApprovalStatus.APPROVED
-            target.is_active = True
-            target.approved_by = request.user
-            target.approved_at = timezone.now()
-            target.rejection_reason = ""
-            target.save(
-                update_fields=[
-                    "approval_status",
-                    "is_active",
-                    "approved_by",
-                    "approved_at",
-                    "rejection_reason",
-                ]
-            )
-            _record_audit(
-                user=request.user,
-                action=AuditLog.Action.ACCOUNT_STATUS_CHANGE,
-                entity_type="Employee",
-                entity_id=str(target.pk),
-                description=f"Approved employee account {target.email}.",
-                request=request,
-                metadata={
-                    "target_user_id": str(target.pk),
-                    "approval_status": target.approval_status,
-                },
-            )
-
-        return Response(UserProfileSerializer(target).data, status=status.HTTP_200_OK)
-
-
-class RejectEmployeeView(APIView):
-    permission_classes = [IsAdminRole]
-
-    def post(self, request, pk: int):
-        target = get_object_or_404(User, pk=pk)
-        serializer = EmployeeRejectSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-
-        if target.pk == request.user.pk:
-            return Response(
-                {"detail": "You cannot reject your own account."},
-                status=status.HTTP_403_FORBIDDEN,
-            )
-
-        if target.approval_status != User.ApprovalStatus.PENDING_APPROVAL:
-            return Response(
-                {
-                    "detail": f"Employee cannot be rejected from status '{target.approval_status}'."
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        reason = serializer.validated_data.get("reason", "").strip()
-        with transaction.atomic():
-            target.approval_status = User.ApprovalStatus.REJECTED
-            target.is_active = False
-            target.rejection_reason = reason
-            target.save(
-                update_fields=["approval_status", "is_active", "rejection_reason"]
-            )
-            _record_audit(
-                user=request.user,
-                action=AuditLog.Action.ACCOUNT_STATUS_CHANGE,
-                entity_type="Employee",
-                entity_id=str(target.pk),
-                description=f"Rejected employee account {target.email}.",
-                request=request,
-                metadata={
-                    "target_user_id": str(target.pk),
-                    "approval_status": target.approval_status,
-                    "reason": reason,
-                },
-            )
-
-        return Response(UserProfileSerializer(target).data, status=status.HTTP_200_OK)
 
 
 class EmployeeRoleUpdateView(APIView):
@@ -690,9 +680,17 @@ class EmployeeStatusUpdateView(APIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-            if next_active and target.approval_status != User.ApprovalStatus.APPROVED:
+            if next_active and (
+                not target.is_email_verified
+                or target.approval_status != User.ApprovalStatus.APPROVED
+            ):
                 return Response(
-                    {"detail": "Only approved employees can be activated."},
+                    {
+                        "detail": (
+                            "An employee must verify their email and receive administrator "
+                            "approval before activation."
+                        )
+                    },
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
@@ -705,9 +703,17 @@ class EmployeeStatusUpdateView(APIView):
                     )
 
             previous_active = target.is_active
-            if previous_active != next_active:
-                target.is_active = next_active
-                target.save(update_fields=["is_active"])
+            was_registration_pending = target.registration_activation_pending
+            target.is_active = next_active
+            target.registration_activation_pending = False
+            update_fields = []
+            if previous_active != target.is_active:
+                update_fields.append("is_active")
+            if was_registration_pending:
+                update_fields.append("registration_activation_pending")
+
+            if update_fields:
+                target.save(update_fields=update_fields)
                 _record_audit(
                     user=request.user,
                     action=AuditLog.Action.ACCOUNT_STATUS_CHANGE,
@@ -719,9 +725,78 @@ class EmployeeStatusUpdateView(APIView):
                     request=request,
                     metadata={
                         "target_user_id": str(target.pk),
-                        "is_active": next_active,
+                        "is_active": target.is_active,
                     },
                 )
+
+        return Response(UserProfileSerializer(target).data, status=status.HTTP_200_OK)
+
+
+class EmployeeApprovalUpdateView(APIView):
+    permission_classes = [IsAdminRole]
+
+    def patch(self, request, pk: int):
+        serializer = EmployeeApprovalUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        approval_status = serializer.validated_data["approvalStatus"]
+        rejection_reason = serializer.validated_data.get("rejectionReason", "").strip()
+
+        with transaction.atomic():
+            target = get_object_or_404(User.objects.select_for_update(), pk=pk)
+
+            if not target.is_email_verified:
+                return Response(
+                    {"detail": "The employee must verify their email before approval."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            if target.approval_status != User.ApprovalStatus.PENDING_APPROVAL:
+                return Response(
+                    {"detail": "This account is not awaiting administrator approval."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            if approval_status == User.ApprovalStatus.REJECTED and not rejection_reason:
+                return Response(
+                    {"detail": "A rejection reason is required."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            target.approval_status = approval_status
+            target.is_active = approval_status == User.ApprovalStatus.APPROVED
+            target.approved_by = (
+                request.user if approval_status == User.ApprovalStatus.APPROVED else None
+            )
+            target.approved_at = (
+                timezone.now() if approval_status == User.ApprovalStatus.APPROVED else None
+            )
+            target.rejection_reason = rejection_reason
+            target.registration_activation_pending = False
+            target.save(
+                update_fields=[
+                    "approval_status",
+                    "is_active",
+                    "approved_by",
+                    "approved_at",
+                    "rejection_reason",
+                    "registration_activation_pending",
+                ]
+            )
+            _record_audit(
+                user=request.user,
+                action=AuditLog.Action.OTHER,
+                entity_type="Employee",
+                entity_id=str(target.pk),
+                description=(
+                    f"{'Approved' if approval_status == User.ApprovalStatus.APPROVED else 'Rejected'} "
+                    f"employee account {target.email}."
+                ),
+                request=request,
+                metadata={
+                    "approval_status": approval_status,
+                    "is_active": target.is_active,
+                },
+            )
 
         return Response(UserProfileSerializer(target).data, status=status.HTTP_200_OK)
 
@@ -778,3 +853,91 @@ class EmployeeActivityDetailView(generics.ListAPIView):
             qs = qs.filter(login_at__date__lte=date_to)
 
         return qs
+
+class PasswordResetRequestView(APIView):
+    permission_classes = [AllowAny]
+    throttle_classes = [PasswordResetRequestRateThrottle]
+
+    def post(self, request):
+        serializer = PasswordResetRequestSerializer(data=request.data)
+        if not serializer.is_valid():
+            if "email" in serializer.errors:
+                _record_audit(
+                    user=None,
+                    action=AuditLog.Action.OTHER,
+                    entity_type="PasswordReset",
+                    entity_id="unknown",
+                    description="Password reset attempt failed: registered email not found or invalid.",
+                    request=request,
+                    metadata={"operation": "direct_password_reset", "outcome": "failed"},
+                )
+            else:
+                _record_audit(
+                    user=None,
+                    action=AuditLog.Action.OTHER,
+                    entity_type="PasswordReset",
+                    entity_id="unknown",
+                    description="Password reset attempt rejected.",
+                    request=request,
+                    metadata={"operation": "direct_password_reset", "outcome": "validation_failed"},
+                )
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        target = serializer.validated_data["user"]
+        new_password = serializer.validated_data["new_password"]
+
+        with transaction.atomic():
+            target = User.objects.select_for_update().get(pk=target.pk)
+            target.set_password(new_password)
+            target.save(update_fields=["password"])
+            PasswordResetToken.objects.filter(
+                user=target,
+                used_at__isnull=True,
+            ).update(used_at=timezone.now())
+            _record_audit(
+                user=target,
+                action=AuditLog.Action.OTHER,
+                entity_type="Employee",
+                entity_id=str(target.pk),
+                description="Password reset changed employee account password.",
+                request=request,
+                metadata={"operation": "direct_password_reset", "outcome": "success"},
+            )
+
+        try:
+            send_mail(
+                subject="Sakthi Poultry - Password Changed",
+                message=(
+                    "Hello,\n\n"
+                    "The password for your Sakthi Poultry account was changed.\n"
+                    "If you did not make this change, contact your administrator immediately.\n"
+                ),
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                recipient_list=[target.email],
+                fail_silently=False,
+            )
+        except Exception:
+            logger.exception(
+                "Password-change security notification failed for user_id=%s",
+                target.pk,
+            )
+
+        return Response(
+            {"message": "Password updated successfully."},
+            status=status.HTTP_200_OK,
+        )
+
+
+class PasswordResetConfirmView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        return Response(
+            {
+                "detail": (
+                    "Password reset links are no longer supported. "
+                    "Use the authorized administrator password-reset workflow."
+                )
+            },
+            status=status.HTTP_410_GONE,
+        )

@@ -7,11 +7,11 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   AlertCircle,
+  ArrowLeft,
   Eye,
   EyeOff,
   Loader2,
   Lock,
-  ShieldCheck,
   UserCheck,
 } from "lucide-react";
 import { loginSchema, LoginFormSchema } from "@/lib/validations/auth";
@@ -23,18 +23,22 @@ import { ApiError } from "@/services";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { FieldError, Input, Label } from "@/components/ui/form-controls";
+import { useLanguage } from "@/lib/i18n/language-context";
+import { Brand } from "@/components/layout/brand";
+import { LanguageSelector } from "@/components/layout/language-selector";
 
 const DEMO_ROLES: { role: UserRole; hint: string }[] = [
-  { role: "ADMIN", hint: "arjun.malhotra@avianpure.com" },
-  { role: "QC_MANAGER", hint: "ananya.rao@avianpure.com" },
-  { role: "STAFF", hint: "rohan.deshpande@avianpure.com" },
-  { role: "VIEWER", hint: "neha.kulkarni@avianpure.com" },
+  { role: "ADMIN", hint: "arjun.malhotra@sakthipoultry.com" },
+  { role: "QC_MANAGER", hint: "ananya.rao@sakthipoultry.com" },
+  { role: "STAFF", hint: "rohan.deshpande@sakthipoultry.com" },
+  { role: "VIEWER", hint: "neha.kulkarni@sakthipoultry.com" },
 ];
 
 export default function LoginPage() {
   const router = useRouter();
   const { currentUser, isHydrated, isMockMode, login, loginWithDemoRole } = useInventory();
   const { addToast } = useToast();
+  const { t } = useLanguage();
   const [showPassword, setShowPassword] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [demoLoadingRole, setDemoLoadingRole] = useState<UserRole | null>(null);
@@ -76,7 +80,7 @@ export default function LoginPage() {
       const message =
         err instanceof ApiError
           ? err.message
-          : "Unable to authenticate. Please verify your credentials.";
+          : t("auth.loginError");
       setAuthError(message);
     }
   };
@@ -103,51 +107,37 @@ export default function LoginPage() {
 
   return (
     <div className="flex min-h-screen flex-col justify-center bg-slate-50 px-4 py-10 sm:px-6 lg:px-8">
+      <div className="mx-auto mb-5 flex w-full max-w-4xl items-center justify-between gap-3">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-[#0f2942] hover:bg-slate-50"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          {t("common.back")}
+        </Link>
+        <LanguageSelector />
+      </div>
       <div className="mx-auto w-full max-w-4xl">
         <div className="grid gap-6 lg:grid-cols-12 lg:items-stretch">
           {/* Left brand & system summary panel */}
           <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-[#0f2942] p-7 text-white lg:col-span-5">
             <div>
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-white/10">
-                  <ShieldCheck className="h-5 w-5 text-emerald-300" aria-hidden="true" />
-                </div>
-                <div>
-                  <h1 className="text-lg font-bold tracking-tight">ReagentFlow</h1>
-                  <p className="text-xs text-slate-300">
-                    AvianPure Poultry QC Inventory
-                  </p>
-                </div>
-              </div>
+              <Brand inverse />
 
               <h2 className="mt-8 text-xl font-semibold leading-snug">
-                Centralized Chemical &amp; Reagent Control for Quality Operations
+                {t("welcome.title")}
               </h2>
               <p className="mt-3 text-xs leading-relaxed text-slate-300">
-                Track disinfectants, sanitizers, water-treatment agents, and analytical
-                lab reagents with FEFO batch enforcement, expiry risk alerts, and
-                immutable QC audit trails.
+                {t("welcome.description")}
               </p>
 
-              <dl className="mt-6 space-y-2.5 border-t border-white/15 pt-5 text-xs">
-                <div className="flex items-center justify-between">
-                  <dt className="text-slate-300">Batch Issuing Rule</dt>
-                  <dd className="font-semibold text-emerald-300">FEFO Enforced</dd>
-                </div>
-                <div className="flex items-center justify-between">
-                  <dt className="text-slate-300">Account Provisioning</dt>
-                  <dd className="font-semibold text-white">Admin Controlled</dd>
-                </div>
-                <div className="flex items-center justify-between">
-                  <dt className="text-slate-300">Backend Target</dt>
-                  <dd className="font-semibold text-slate-100">Django REST + PostgreSQL</dd>
-                </div>
-              </dl>
+              <p className="mt-6 border-t border-white/15 pt-5 text-xs leading-relaxed text-slate-300">
+                {t("auth.registerPanelDescription")}
+              </p>
             </div>
 
             <p className="mt-8 text-[11px] leading-relaxed text-slate-300">
-              Authorized employees only. Public self-registration is disabled; contact
-              your QC Administrator to provision or reactivate an account.
+              {t("welcome.footer")}
             </p>
           </div>
 
@@ -156,11 +146,10 @@ export default function LoginPage() {
             <CardContent className="p-6 sm:p-8">
               <div className="mb-6">
                 <h2 className="text-xl font-bold text-slate-900">
-                  Employee Sign In
+                  {t("auth.loginTitle")}
                 </h2>
                 <p className="mt-1 text-xs text-slate-500">
-                  Enter your corporate email, username, or Employee ID to access the
-                  inventory platform.
+                  {t("auth.loginDescription")}
                 </p>
               </div>
 
@@ -173,11 +162,10 @@ export default function LoginPage() {
                   <span>{authError}</span>
                 </div>
               )}
-
               <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
                 <div>
                   <Label htmlFor="identifier" required>
-                    Email, Username, or Employee ID
+                    {t("auth.identifier")}
                   </Label>
                   <Input
                     id="identifier"
@@ -187,7 +175,7 @@ export default function LoginPage() {
                     autoCorrect="off"
                     spellCheck={false}
                     enterKeyHint="next"
-                    placeholder="e.g. ananya.rao@avianpure.com"
+                    placeholder="e.g. ananya.rao@sakthipoultry.com"
                     hasError={Boolean(errors.identifier)}
                     aria-describedby={errors.identifier ? "identifier-error" : undefined}
                     {...register("identifier")}
@@ -201,13 +189,13 @@ export default function LoginPage() {
                 <div>
                   <div className="mb-1 flex items-center justify-between">
                     <Label htmlFor="password" required className="mb-0">
-                      Password
+                      {t("auth.password")}
                     </Label>
                     <Link
                       href="/forgot-password"
                       className="text-xs font-medium text-[#0f2942] hover:underline"
                     >
-                      Forgot password?
+                      {t("auth.forgotPassword")}
                     </Link>
                   </div>
                   <div className="relative">
@@ -216,7 +204,7 @@ export default function LoginPage() {
                       type={showPassword ? "text" : "password"}
                       autoComplete="current-password"
                       enterKeyHint="done"
-                      placeholder="Enter your password"
+                      placeholder={t("auth.password")}
                       hasError={Boolean(errors.password)}
                       aria-describedby={errors.password ? "password-error" : undefined}
                       className="pr-10"
@@ -253,7 +241,7 @@ export default function LoginPage() {
                     htmlFor="rememberMe"
                     className="text-xs font-medium text-slate-600 select-none"
                   >
-                    Remember my session on this workstation
+                    {t("auth.rememberMe")}
                   </label>
                 </div>
 
@@ -266,24 +254,24 @@ export default function LoginPage() {
                   {isSubmitting ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                      Authenticating...
+                      {t("auth.authenticating")}
                     </>
                   ) : (
                     <>
                       <Lock className="h-4 w-4" aria-hidden="true" />
-                      Sign In
+                      {t("common.signIn")}
                     </>
                   )}
                 </Button>
               </form>
 
               <p className="mt-4 text-center text-xs text-slate-500">
-                New laboratory employee?{" "}
+                {t("auth.newEmployee")}{" "}
                 <Link
                   href="/register"
                   className="font-semibold text-[#0f2942] hover:underline"
                 >
-                  Create an account
+                  {t("auth.createAccount")}
                 </Link>
               </p>
 
@@ -292,10 +280,10 @@ export default function LoginPage() {
                 <div className="mt-6 border-t border-slate-200 pt-5">
                   <div className="mb-3 flex items-center justify-between">
                     <p className="text-xs font-semibold text-slate-700">
-                      Quick Demo Access (Role-Aware UI Preview)
+                      {t("auth.demoAccess")}
                     </p>
                     <span className="rounded bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
-                      Demo Mode
+                      {t("auth.demoMode")}
                     </span>
                   </div>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -324,10 +312,6 @@ export default function LoginPage() {
                       </button>
                     ))}
                   </div>
-                  <p className="mt-2.5 text-[11px] leading-relaxed text-slate-500">
-                    Note: Frontend role guards control UI workflows only. Production
-                    authentication &amp; permissions are enforced by Django REST Framework.
-                  </p>
                 </div>
               )}
             </CardContent>

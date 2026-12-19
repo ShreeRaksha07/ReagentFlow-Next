@@ -7,6 +7,7 @@ import { useInventory } from "@/lib/store/inventory-context";
 import { UserRole } from "@/types";
 import { Button } from "@/components/ui/button";
 import { ROLE_LABELS } from "@/lib/constants/roles";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 export function RoleRestrictedNotice({
   allowedRoles,
@@ -16,6 +17,7 @@ export function RoleRestrictedNotice({
   moduleName: string;
 }) {
   const { currentUser } = useInventory();
+  const { t } = useLanguage();
 
   return (
     <div className="mx-auto max-w-lg rounded-lg border border-amber-200 bg-amber-50/70 p-6 text-center">
@@ -23,7 +25,7 @@ export function RoleRestrictedNotice({
         <ShieldAlert className="h-5 w-5" aria-hidden="true" />
       </div>
       <h2 className="text-base font-semibold text-slate-900">
-        Access Restricted for {currentUser ? ROLE_LABELS[currentUser.role] : "Current Role"}
+        {t("role.accessRestricted")} - {currentUser ? ROLE_LABELS[currentUser.role] : "Current Role"}
       </h2>
       <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
         The <strong>{moduleName}</strong> module is restricted to{" "}
@@ -34,7 +36,7 @@ export function RoleRestrictedNotice({
       <div className="mt-4 flex justify-center">
         <Link href="/dashboard">
           <Button variant="outline" size="sm">
-            Return to Dashboard
+            {t("role.returnDashboard")}
           </Button>
         </Link>
       </div>

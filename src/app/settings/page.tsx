@@ -11,6 +11,9 @@ import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select, Textarea } from "@/components/ui/form-controls";
+import { useLanguage } from "@/lib/i18n/language-context";
+import { useUIPreferences } from "@/lib/i18n/ui-preferences-context";
+import { LanguageSelector } from "@/components/layout/language-selector";
 
 function TagListEditor({
   title,
@@ -100,6 +103,14 @@ export default function SettingsPage() {
   const { settings, permissions, isMockMode, updateSettings, resetDemoData } =
     useInventory();
   const { addToast } = useToast();
+  const { t } = useLanguage();
+  const {
+    compactTables,
+    highContrast,
+    setCompactTables,
+    setHighContrast,
+    resetPreferences,
+  } = useUIPreferences();
 
   const [draft, setDraft] = useState<SystemSettings>(settings);
   const [lastSyncedSettings, setLastSyncedSettings] = useState<SystemSettings>(settings);
@@ -142,8 +153,8 @@ export default function SettingsPage() {
     <AppShell>
       <div className="space-y-6">
         <PageHeader
-          title="System Settings & Preferences"
-          description="Configure company profile, expiry alert thresholds, chemical categories, storage locations, and user preferences."
+          title={t("settings.title")}
+          description={t("settings.description")}
           actions={
             <>
               {isMockMode && (
@@ -153,12 +164,12 @@ export default function SettingsPage() {
                   onClick={() => setResetOpen(true)}
                 >
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                  Reset Demo Data
+                  {t("settings.resetDemo")}
                 </Button>
               )}
               <Button size="sm" onClick={handleSaveAll}>
                 <Save className="h-3.5 w-3.5" aria-hidden="true" />
-                Save Settings
+                {t("settings.saveSettings")}
               </Button>
             </>
           }
@@ -171,6 +182,102 @@ export default function SettingsPage() {
             categories, and storage locations are managed by Admin accounts.
           </div>
         )}
+
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("settings.language")}</CardTitle>
+              <CardDescription>{t("settings.languageDescription")}</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <LanguageSelector />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("settings.display")}</CardTitle>
+              <CardDescription>{t("settings.displayDescription")}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <label className="flex items-center gap-2 text-xs font-medium text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={compactTables}
+                  onChange={(event) => setCompactTables(event.target.checked)}
+                  className="h-4 w-4 accent-[#0f2942]"
+                />
+                {t("settings.compactTables")}
+              </label>
+              <label className="flex items-center gap-2 text-xs font-medium text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={highContrast}
+                  onChange={(event) => setHighContrast(event.target.checked)}
+                  className="h-4 w-4 accent-[#0f2942]"
+                />
+                {t("settings.highContrast")}
+              </label>
+              <div className="flex flex-wrap gap-2 pt-1">
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    addToast({
+                      title: t("settings.saved"),
+                      description: t("settings.savedDescription"),
+                      variant: "success",
+                    });
+                  }}
+                >
+                  <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                  {t("settings.savePreferences")}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    resetPreferences();
+                    addToast({
+                      title: t("settings.resetDone"),
+                      description: t("settings.resetDescription"),
+                      variant: "info",
+                    });
+                  }}
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  {t("settings.resetPreferences")}
+                </Button>
+              </div>
+              <p className="text-[11px] leading-relaxed text-slate-500">
+                {t("settings.localOnly")}
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("settings.notifications")}</CardTitle>
+              <CardDescription>{t("settings.notificationsDescription")}</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <p className="text-xs leading-relaxed text-slate-600">
+                {t("settings.localOnly")}
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("settings.security")}</CardTitle>
+              <CardDescription>{t("settings.securityDescription")}</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <p className="text-xs leading-relaxed text-slate-600">
+                {t("settings.securityNotice")}
+              </p>
+            </CardContent>
+          </Card>
+        </div>
 
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
           {/* Company Information */}

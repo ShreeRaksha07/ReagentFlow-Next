@@ -26,6 +26,19 @@ export const employeeService = {
       body: { is_active: isActive },
     });
   },
+  async updateApproval(
+    id: string,
+    approvalStatus: "APPROVED" | "REJECTED",
+    rejectionReason?: string
+  ): Promise<Employee> {
+    return apiRequest<Employee>(`/employees/${id}/approval/`, {
+      method: "PATCH",
+      body: {
+        approvalStatus,
+        ...(rejectionReason ? { rejectionReason } : {}),
+      },
+    });
+  },
   async toggleStatus(id: string, status: "Active" | "Inactive"): Promise<Employee> {
     return this.updateStatus(id, status === "Active");
   },

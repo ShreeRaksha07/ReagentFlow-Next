@@ -14,6 +14,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { BatchStatusBadge, ChemicalStatusBadge } from "@/components/shared/status-badge";
 import { formatDateTime, formatDisplayDate } from "@/lib/utils/date";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 export interface FrequentChemicalRow {
   chemicalId: string;
@@ -41,6 +42,7 @@ export function DashboardSections({
   recentActivity: AuditLogEntry[];
   settings: SystemSettings;
 }) {
+  const { t } = useLanguage();
   const dateFmt = settings.employeePreferences.dateFormat;
 
   return (
@@ -51,24 +53,25 @@ export function DashboardSections({
           <div>
             <CardTitle className="flex items-center gap-1.5">
               <ShieldAlert className="h-4 w-4 text-red-600" aria-hidden="true" />
-              Critical Expiry Alerts
+              {t("dashboard.section.expiry")}
             </CardTitle>
             <CardDescription>
-              Expired or expiring within {settings.expiryThresholds.warningDays} days
+              {t("dashboard.section.expiryDescription")}{" "}
+              {settings.expiryThresholds.warningDays} days
             </CardDescription>
           </div>
           <Link
             href="/batches?status=Expiring+Soon"
             className="inline-flex items-center gap-1 text-xs font-semibold text-[#0f2942] hover:underline"
           >
-            All Batches
+            {t("dashboard.section.allBatches")}
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </CardHeader>
         <CardContent className="p-0">
           {criticalExpiryBatches.length === 0 ? (
             <p className="p-5 text-xs text-slate-500">
-              No critical or expired batches under current filters.
+              {t("dashboard.section.noExpiry")}
             </p>
           ) : (
             <ul className="divide-y divide-slate-100">
@@ -110,24 +113,24 @@ export function DashboardSections({
           <div>
             <CardTitle className="flex items-center gap-1.5">
               <PackageMinus className="h-4 w-4 text-amber-600" aria-hidden="true" />
-              Low &amp; Out-of-Stock Chemicals
+              {t("dashboard.section.lowStock")}
             </CardTitle>
             <CardDescription>
-              Eligible stock compared against minimum threshold
+              {t("dashboard.section.lowStockDescription")}
             </CardDescription>
           </div>
           <Link
             href="/chemicals?status=Low+Stock"
             className="inline-flex items-center gap-1 text-xs font-semibold text-[#0f2942] hover:underline"
           >
-            View Inventory
+            {t("dashboard.section.viewInventory")}
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </CardHeader>
         <CardContent className="p-0">
           {lowStockChemicals.length === 0 ? (
             <p className="p-5 text-xs text-slate-500">
-              All active chemicals are above minimum stock levels.
+              {t("dashboard.section.noLowStock")}
             </p>
           ) : (
             <ul className="divide-y divide-slate-100">
@@ -168,21 +171,21 @@ export function DashboardSections({
       <Card className="lg:col-span-6">
         <CardHeader className="flex-row items-center justify-between space-y-0">
           <div>
-            <CardTitle>Recent Stock Transactions</CardTitle>
-            <CardDescription>Latest receipts, FEFO issues, and adjustments</CardDescription>
+            <CardTitle>{t("dashboard.section.recentTransactions")}</CardTitle>
+            <CardDescription>{t("dashboard.section.recentTransactionsDescription")}</CardDescription>
           </div>
           <Link
             href="/stock"
             className="inline-flex items-center gap-1 text-xs font-semibold text-[#0f2942] hover:underline"
           >
-            Stock Ledger
+            {t("dashboard.section.stockLedger")}
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </CardHeader>
         <CardContent className="p-0">
           {recentTransactions.length === 0 ? (
             <p className="p-5 text-xs text-slate-500">
-              No transactions in the selected filter range.
+              {t("dashboard.section.noTransactions")}
             </p>
           ) : (
             <ul className="divide-y divide-slate-100">
@@ -243,22 +246,22 @@ export function DashboardSections({
           <div>
             <CardTitle className="flex items-center gap-1.5">
               <Flame className="h-4 w-4 text-[#0f2942]" aria-hidden="true" />
-              Frequently Consumed Chemicals
+              {t("dashboard.section.frequent")}
             </CardTitle>
-            <CardDescription>Ranked by issued volume in selected period</CardDescription>
+            <CardDescription>{t("dashboard.section.frequentDescription")}</CardDescription>
           </div>
           <Link
             href="/reports"
             className="inline-flex items-center gap-1 text-xs font-semibold text-[#0f2942] hover:underline"
           >
-            Usage Reports
+            {t("dashboard.section.usageReports")}
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </CardHeader>
         <CardContent className="p-0">
           {frequentlyConsumed.length === 0 ? (
             <p className="p-5 text-xs text-slate-500">
-              No consumption recorded for this filter.
+              {t("dashboard.section.noConsumption")}
             </p>
           ) : (
             <ul className="divide-y divide-slate-100">
@@ -293,14 +296,14 @@ export function DashboardSections({
       <Card className="lg:col-span-6">
         <CardHeader className="flex-row items-center justify-between space-y-0">
           <div>
-            <CardTitle>Recently Added Chemicals</CardTitle>
-            <CardDescription>Latest chemical master entries</CardDescription>
+            <CardTitle>{t("dashboard.section.recentChemicals")}</CardTitle>
+            <CardDescription>{t("dashboard.section.recentChemicalsDescription")}</CardDescription>
           </div>
           <Link
             href="/chemicals"
             className="inline-flex items-center gap-1 text-xs font-semibold text-[#0f2942] hover:underline"
           >
-            Manage Master
+            {t("dashboard.section.manageMaster")}
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </CardHeader>
@@ -333,14 +336,14 @@ export function DashboardSections({
       <Card className="lg:col-span-6">
         <CardHeader className="flex-row items-center justify-between space-y-0">
           <div>
-            <CardTitle>Recent Employee Activity</CardTitle>
-            <CardDescription>Latest traceable actions across QC modules</CardDescription>
+            <CardTitle>{t("dashboard.section.recentActivity")}</CardTitle>
+            <CardDescription>{t("dashboard.section.recentActivityDescription")}</CardDescription>
           </div>
           <Link
             href="/audit"
             className="inline-flex items-center gap-1 text-xs font-semibold text-[#0f2942] hover:underline"
           >
-            Audit Ledger
+            {t("dashboard.section.auditLedger")}
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </CardHeader>

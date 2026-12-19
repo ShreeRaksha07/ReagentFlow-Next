@@ -18,10 +18,17 @@ export const forgotPasswordSchema = z.object({
     .string()
     .trim()
     .email("Enter a valid corporate email address."),
-  employeeId: z
+  newPassword: z
     .string()
-    .trim()
-    .min(3, "Enter your Employee ID (e.g., EMP-1042)."),
+    .min(8, "Password must be at least 8 characters.")
+    .max(128, "Password cannot exceed 128 characters."),
+  confirmPassword: z
+    .string()
+    .min(8, "Password must be at least 8 characters.")
+    .max(128, "Password cannot exceed 128 characters."),
+}).refine((values) => values.newPassword === values.confirmPassword, {
+  message: "Passwords do not match.",
+  path: ["confirmPassword"],
 });
 
 export type ForgotPasswordFormSchema = z.infer<typeof forgotPasswordSchema>;

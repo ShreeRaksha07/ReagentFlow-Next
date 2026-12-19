@@ -38,7 +38,7 @@ class Command(BaseCommand):
         parser.add_argument(
             "excel_path",
             type=str,
-            help='Path to the Excel workbook (e.g. "D:\\ReagentFlow-imports\\Lab.xlsx").',
+            help='Path to the Excel workbook (e.g. "D:\\SakthiPoultry-imports\\Lab.xlsx").',
         )
         parser.add_argument(
             "--apply",
@@ -188,7 +188,7 @@ class Command(BaseCommand):
         with_unit_count = sum(1 for r in parsed_records if r["unit"] != "")
         blank_unit_count = sum(1 for r in parsed_records if r["unit"] == "")
 
-        self.stdout.write("=== ReagentFlow Chemical Import Report ===")
+        self.stdout.write("=== SAKTHI POULTRY Chemical Import Report ===")
         self.stdout.write(f"Excel file: {excel_path}")
         self.stdout.write(f"Worksheet: {WORKSHEET_NAME}")
         self.stdout.write(f"Mode: {'APPLY' if apply_changes else 'DRY-RUN'}")

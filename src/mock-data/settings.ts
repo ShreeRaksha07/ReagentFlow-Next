@@ -2,13 +2,13 @@ import { SystemSettings } from "@/types";
 
 export const INITIAL_SETTINGS: SystemSettings = {
   company: {
-    companyName: "AvianPure Poultry Holdings Pvt. Ltd.",
+    companyName: "Sakthi Poultry",
     facilityName: "Central Hatchery & QC Testing Complex — Unit IV",
     facilityCode: "AP-QC-04",
     industry: "Integrated Poultry Breeding, Hatchery & Feed Quality Control",
     address: "Plot 42, Agro-Biotech Industrial Corridor, Pune 411057",
     qcLeadName: "Dr. Ananya Rao",
-    qcLeadEmail: "ananya.rao@avianpure.com",
+    qcLeadEmail: "ananya.rao@sakthipoultry.com",
     emergencyPhone: "+91 20 6684 9112",
   },
   expiryThresholds: {

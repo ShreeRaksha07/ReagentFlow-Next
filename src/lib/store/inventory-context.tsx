@@ -28,6 +28,7 @@ import {
   InventoryDocument,
   LoginCredentials,
   RegisterCredentials,
+  RegistrationResult,
   RolePermissions,
   StockAdjustmentPayload,
   StockInPayload,
@@ -144,7 +145,7 @@ interface InventoryContextValue {
 
   // Auth operations
   login: (credentials: LoginCredentials) => Promise<AuthSession>;
-  register: (credentials: RegisterCredentials) => Promise<AuthSession>;
+  register: (credentials: RegisterCredentials) => Promise<RegistrationResult>;
   loginWithDemoRole: (role: UserRole) => Promise<AuthSession>;
   logout: () => void;
 
@@ -176,6 +177,11 @@ interface InventoryContextValue {
   addEmployee: (values: EmployeeFormValues) => Employee;
   updateEmployee: (id: string, values: EmployeeFormValues) => Promise<void>;
   toggleEmployeeStatus: (id: string) => Promise<void>;
+  updateEmployeeApproval: (
+    id: string,
+    approvalStatus: "APPROVED" | "REJECTED",
+    rejectionReason?: string
+  ) => Promise<void>;
 
   // Document operations
   uploadDocument: (values: DocumentUploadValues) => InventoryDocument;
@@ -442,9 +448,7 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
 
   const registerAccount = useCallback(
     async (credentials: RegisterCredentials) => {
-      const nextSession = await authService.register(credentials);
-      persistSession(nextSession, true);
-      return nextSession;
+      return authService.register(credentials);
     },
     []
   );
@@ -1285,6 +1289,30 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
     [createAuditEntry, db.employees]
   );
 
+  const updateEmployeeApproval = useCallback(
+    async (
+      id: string,
+      approvalStatus: "APPROVED" | "REJECTED",
+      rejectionReason?: string
+    ) => {
+      if (API_CONFIG.useMockData) {
+        throw new Error("Employee approval is available only with the Django backend.");
+      }
+      const updated = await employeeService.updateApproval(
+        id,
+        approvalStatus,
+        rejectionReason
+      );
+      setDb((prev) => ({
+        ...prev,
+        employees: prev.employees.map((employee) =>
+          employee.id === id ? updated : employee
+        ),
+      }));
+    },
+    []
+  );
+
   // Document methods
   const uploadDocument = useCallback(
     (values: DocumentUploadValues): InventoryDocument => {
@@ -1422,6 +1450,7 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
     addEmployee,
     updateEmployee,
     toggleEmployeeStatus,
+    updateEmployeeApproval,
     uploadDocument,
     deleteDocument,
     updateSettings,

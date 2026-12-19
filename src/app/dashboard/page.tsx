@@ -36,6 +36,7 @@ import {
   getTodayIso,
   getYearStartIso,
 } from "@/lib/utils/date";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 type DateRangeOption = "30d" | "90d" | "180d" | "ytd" | "all";
 
@@ -51,6 +52,7 @@ export default function DashboardPage() {
     permissions,
     isHydrated,
   } = useInventory();
+  const { t } = useLanguage();
 
   const [dateRange, setDateRange] = useState<DateRangeOption>(
     settings.employeePreferences.defaultDashboardRange
@@ -270,8 +272,8 @@ export default function DashboardPage() {
     <AppShell>
       <div className="space-y-6">
         <PageHeader
-          title="QC Chemical Inventory Dashboard"
-          description="Real-time overview of eligible stock, FEFO batch expirations, and poultry facility consumption."
+          title={t("dashboard.title")}
+          description={t("dashboard.description")}
           actions={
             <>
               <Select
@@ -280,11 +282,11 @@ export default function DashboardPage() {
                 onChange={(e) => setDateRange(e.target.value as DateRangeOption)}
                 className="w-40"
               >
-                <option value="30d">Last 30 Days</option>
-                <option value="90d">Last 3 Months</option>
-                <option value="180d">Last 6 Months</option>
-                <option value="ytd">Year to Date</option>
-                <option value="all">All Time</option>
+                <option value="30d">{t("dashboard.last30")}</option>
+                <option value="90d">{t("dashboard.last3")}</option>
+                <option value="180d">{t("dashboard.last6")}</option>
+                <option value="ytd">{t("dashboard.ytd")}</option>
+                <option value="all">{t("dashboard.allTime")}</option>
               </Select>
               <Select
                 aria-label="Filter dashboard category"
@@ -292,7 +294,7 @@ export default function DashboardPage() {
                 onChange={(e) => setSelectedCategory(e.target.value)}
                 className="w-52"
               >
-                <option value="ALL">All Categories</option>
+                <option value="ALL">{t("dashboard.allCategories")}</option>
                 {settings.chemicalCategories.map((cat) => (
                   <option key={cat} value={cat}>
                     {cat}
@@ -303,7 +305,7 @@ export default function DashboardPage() {
                 <Link href="/stock?tab=out">
                   <Button variant="default" size="sm">
                     <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    Issue Stock (FEFO)
+                    {t("dashboard.issueStock")}
                   </Button>
                 </Link>
               )}
@@ -311,7 +313,7 @@ export default function DashboardPage() {
                 <Link href="/batches?action=new">
                   <Button variant="outline" size="sm">
                     <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                    Register Batch
+                    {t("dashboard.registerBatch")}
                   </Button>
                 </Link>
               )}
@@ -325,7 +327,7 @@ export default function DashboardPage() {
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-slate-500">
-                  Registered Chemicals
+                  {t("dashboard.registeredChemicals")}
                 </span>
                 <FlaskConical className="h-4 w-4 text-[#0f2942]" aria-hidden="true" />
               </div>
@@ -342,7 +344,7 @@ export default function DashboardPage() {
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-slate-500">
-                  Active Batches
+                  {t("dashboard.activeBatches")}
                 </span>
                 <Layers className="h-4 w-4 text-emerald-700" aria-hidden="true" />
               </div>
@@ -359,7 +361,7 @@ export default function DashboardPage() {
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-slate-500">
-                  Eligible Stock
+                  {t("dashboard.eligibleStock")}
                 </span>
                 <PackageCheck className="h-4 w-4 text-emerald-700" aria-hidden="true" />
               </div>
@@ -376,7 +378,7 @@ export default function DashboardPage() {
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-slate-500">
-                  Low Stock Items
+                  {t("dashboard.lowStock")}
                 </span>
                 <AlertTriangle className="h-4 w-4 text-amber-600" aria-hidden="true" />
               </div>
@@ -393,7 +395,7 @@ export default function DashboardPage() {
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-slate-500">
-                  Expiring Soon
+                  {t("dashboard.expiringSoon")}
                 </span>
                 <Clock className="h-4 w-4 text-amber-600" aria-hidden="true" />
               </div>
@@ -410,7 +412,7 @@ export default function DashboardPage() {
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-slate-500">
-                  Expired Batches
+                  {t("dashboard.expired")}
                 </span>
                 <ShieldX className="h-4 w-4 text-red-600" aria-hidden="true" />
               </div>

@@ -36,7 +36,11 @@ if not SECRET_KEY:
 
 DEBUG = os.getenv("DJANGO_DEBUG", "True").lower() == "true"
 
-ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
+ALLOWED_HOSTS = [
+    "localhost",
+    "127.0.0.1",
+    "10.76.98.221",
+]
 
 
 
@@ -147,9 +151,11 @@ STATIC_URL = 'static/'
 EMAIL_HOST = os.getenv("EMAIL_HOST", "")
 EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
 EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "True").lower() == "true"
+EMAIL_USE_SSL = os.getenv("EMAIL_USE_SSL", "False").lower() == "true"
 EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "no-reply@sakthipoultry.local")
+EMAIL_TIMEOUT = int(os.getenv("EMAIL_TIMEOUT", "15"))
 EMAIL_BACKEND = os.getenv(
     "EMAIL_BACKEND",
     "django.core.mail.backends.smtp.EmailBackend"
@@ -158,16 +164,29 @@ EMAIL_BACKEND = os.getenv(
 )
 FRONTEND_BASE_URL = os.getenv("FRONTEND_BASE_URL", "http://localhost:3000")
 EMAIL_VERIFICATION_EXPIRY_HOURS = int(os.getenv("EMAIL_VERIFICATION_EXPIRY_HOURS", "24"))
-
+PASSWORD_RESET_EXPIRY_MINUTES = int(
+    os.getenv("PASSWORD_RESET_EXPIRY_MINUTES", "30")
+)
 AUTH_USER_MODEL = "accounts.User"
 
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "http://10.76.98.221:3000",
 ]
+
 CORS_ALLOW_CREDENTIALS = True
+from corsheaders.defaults import default_headers
+
+CORS_ALLOW_HEADERS = (
+    *default_headers,
+    "x-device-id",
+)
 
 CSRF_TRUSTED_ORIGINS = [
     "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "http://10.76.98.221:3000",
 ]
 
 REST_FRAMEWORK = {
@@ -178,9 +197,11 @@ REST_FRAMEWORK = {
         "rest_framework.permissions.IsAuthenticated",
     ],
     "DEFAULT_THROTTLE_RATES": {
-        "auth_register": "5/hour",
-        "auth_verify_email": "15/hour",
-        "auth_resend_verification": "5/hour",
+    "auth_register": "5/hour",
+    "auth_verify_email": "15/hour",
+    "auth_resend_verification": "5/hour",
+    "auth_password_reset": "5/hour",
+    "auth_password_reset_confirm": "10/hour",
     },
 }
 
@@ -195,3 +216,8 @@ SIMPLE_JWT = {
 GOOGLE_OAUTH_CLIENT_ID = os.getenv("GOOGLE_OAUTH_CLIENT_ID", "")
 GOOGLE_OAUTH_CLIENT_SECRET = os.getenv("GOOGLE_OAUTH_CLIENT_SECRET", "")
 GOOGLE_OAUTH_REDIRECT_URI = os.getenv("GOOGLE_OAUTH_REDIRECT_URI", "")
+
+DEVICE_FINGERPRINT_SALT = os.getenv(
+    "DEVICE_FINGERPRINT_SALT",
+    os.getenv("DJANGO_SECRET_KEY", "change-this-device-salt"),
+)

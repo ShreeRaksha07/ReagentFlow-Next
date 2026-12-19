@@ -17,6 +17,7 @@ import { StockInPanel } from "@/components/stock/stock-in-panel";
 import { StockOutPanel } from "@/components/stock/stock-out-panel";
 import { StockAdjustmentPanel } from "@/components/stock/stock-adjustment-panel";
 import { formatDisplayDate } from "@/lib/utils/date";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 type StockTab = "in" | "out" | "adjustment";
 
@@ -31,6 +32,7 @@ function StockManagementContent() {
       : "out";
 
   const { transactions, settings } = useInventory();
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<StockTab>(initialTab);
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("ALL");
@@ -95,7 +97,7 @@ function StockManagementContent() {
     },
     {
       key: "type",
-      header: "Operation",
+      header: t("table.operation"),
       sortValue: (r) => r.type,
       cell: (r) => (
         <Badge
@@ -113,7 +115,7 @@ function StockManagementContent() {
     },
     {
       key: "chemicalName",
-      header: "Chemical & Batch",
+      header: `${t("table.chemical")} & ${t("table.batch")}`,
       sortValue: (r) => r.chemicalName,
       cell: (r) => (
         <div>
@@ -134,7 +136,7 @@ function StockManagementContent() {
     },
     {
       key: "quantityDelta",
-      header: "Qty Change",
+      header: t("table.quantity"),
       align: "right",
       sortValue: (r) => r.quantityDelta,
       cell: (r) => (
@@ -169,13 +171,13 @@ function StockManagementContent() {
     },
     {
       key: "approvalStatus",
-      header: "Approval",
+      header: t("table.approval"),
       sortValue: (r) => r.approvalStatus,
       cell: (r) => <ApprovalStatusBadge status={r.approvalStatus} />,
     },
     {
       key: "performedByName",
-      header: "Employee",
+      header: t("table.employee"),
       sortValue: (r) => r.performedByName,
       cell: (r) => (
         <div className="text-xs">
@@ -191,8 +193,8 @@ function StockManagementContent() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Stock Management & Movement Ledger"
-        description="Execute Stock-In receipts, FEFO-guided Stock-Out issues, and authorized Stock Adjustments."
+        title={t("stock.title")}
+        description={t("stock.description")}
         actions={<Tabs tabs={tabOptions} activeTab={activeTab} onChange={setActiveTab} />}
       />
 
@@ -202,7 +204,7 @@ function StockManagementContent() {
 
       <div className="space-y-3">
         <h2 className="text-base font-semibold text-slate-900">
-          Stock Transaction History
+          {t("stock.history")}
         </h2>
         <DataTable
           caption="Stock movement transaction history"
@@ -211,7 +213,7 @@ function StockManagementContent() {
           getRowId={(r) => r.id}
           searchValue={search}
           onSearchChange={setSearch}
-          searchPlaceholder="Search txn code, chemical, batch, employee..."
+          searchPlaceholder={t("stock.search")}
           pageSize={settings.employeePreferences.tablePageSize}
           filterControls={
             <>
@@ -242,8 +244,8 @@ function StockManagementContent() {
           emptyState={
             <EmptyState
               icon={<ArrowLeftRight className="h-5 w-5" aria-hidden="true" />}
-              title="No stock transactions found"
-              description="Adjust your search or operation filters."
+              title={t("common.noResults")}
+              description={t("stock.search")}
             />
           }
         />

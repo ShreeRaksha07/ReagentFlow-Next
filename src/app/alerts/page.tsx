@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select } from "@/components/ui/form-controls";
 import { formatDisplayDate } from "@/lib/utils/date";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 export default function AlertsPage() {
   const {
@@ -32,6 +33,7 @@ export default function AlertsPage() {
     markAllAlertsRead,
     acknowledgeAlert,
   } = useInventory();
+  const { t } = useLanguage();
   const { addToast } = useToast();
 
   const [categoryFilter, setCategoryFilter] = useState<"ALL" | AlertCategory>("ALL");
@@ -63,13 +65,13 @@ export default function AlertsPage() {
     <AppShell>
       <div className="space-y-5">
         <PageHeader
-          title="Alerts & Notification Center"
-          description="Deduplicated expiry warnings, low-stock alerts, and pending QC approval notifications."
+          title={t("alerts.title")}
+          description={t("alerts.description")}
           actions={
             unreadAlertCount > 0 && (
               <Button variant="outline" size="sm" onClick={markAllAlertsRead}>
                 <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                Mark All Read ({unreadAlertCount})
+                {t("alerts.markAllRead")} ({unreadAlertCount})
               </Button>
             )
           }
@@ -148,8 +150,8 @@ export default function AlertsPage() {
         {filtered.length === 0 ? (
           <EmptyState
             icon={<Bell className="h-5 w-5" aria-hidden="true" />}
-            title="No matching alerts"
-            description="No active notifications match the selected category or severity filters."
+            title={t("alerts.empty")}
+            description={t("alerts.emptyDescription")}
           />
         ) : (
           <div className="space-y-2.5">

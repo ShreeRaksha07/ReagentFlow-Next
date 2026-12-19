@@ -10,6 +10,8 @@ export interface Employee {
   designation: string;
   role: UserRole;
   status: AccountStatus;
+  isEmailVerified?: boolean;
+  approvalStatus?: "PENDING_EMAIL" | "PENDING_APPROVAL" | "APPROVED" | "REJECTED";
   phone?: string;
   joinedDate: string;
   lastActiveAt?: string;

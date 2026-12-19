@@ -17,6 +17,7 @@ import {
   YAxis,
 } from "recharts";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 export interface MonthlyStockFlowPoint {
   month: string;
@@ -76,15 +77,14 @@ export function DashboardCharts({
   statusDistribution: StatusDistributionPoint[];
   monthlyByChemical: MonthlyByChemicalResult;
 }) {
+  const { t } = useLanguage();
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
       {/* 1. Monthly Stock-In vs Stock-Out */}
       <Card className="xl:col-span-6">
         <CardHeader>
-          <CardTitle>Monthly Stock-In vs Stock-Out</CardTitle>
-          <CardDescription>
-            Receipts vs issued chemical volume across selected timeframe
-          </CardDescription>
+          <CardTitle>{t("dashboard.chart.stockFlow")}</CardTitle>
+          <CardDescription>{t("dashboard.chart.stockFlowDescription")}</CardDescription>
         </CardHeader>
         <CardContent>
           <ChartMountGuard>
@@ -103,13 +103,13 @@ export function DashboardCharts({
                 <Legend wrapperStyle={{ fontSize: "11px" }} />
                 <Bar
                   dataKey="stockIn"
-                  name="Stock In"
+                  name={t("dashboard.chart.stockIn")}
                   fill="#0f2942"
                   radius={[4, 4, 0, 0]}
                 />
                 <Bar
                   dataKey="stockOut"
-                  name="Stock Out"
+                  name={t("dashboard.chart.stockOut")}
                   fill="#15803d"
                   radius={[4, 4, 0, 0]}
                 />
@@ -122,10 +122,8 @@ export function DashboardCharts({
       {/* 2. Chemical Consumption Trends */}
       <Card className="xl:col-span-6">
         <CardHeader>
-          <CardTitle>Chemical Consumption Trends</CardTitle>
-          <CardDescription>
-            Monthly stock-out trajectory for poultry operations &amp; QC lab
-          </CardDescription>
+          <CardTitle>{t("dashboard.chart.consumption")}</CardTitle>
+          <CardDescription>{t("dashboard.chart.consumptionDescription")}</CardDescription>
         </CardHeader>
         <CardContent>
           <ChartMountGuard>
@@ -150,7 +148,7 @@ export function DashboardCharts({
                 <Area
                   type="monotone"
                   dataKey="stockOut"
-                  name="Total Consumed"
+                  name={t("dashboard.chart.totalConsumed")}
                   stroke="#0f2942"
                   strokeWidth={2}
                   fillOpacity={1}
@@ -165,8 +163,8 @@ export function DashboardCharts({
       {/* 3. Chemical Category Distribution */}
       <Card className="xl:col-span-4">
         <CardHeader>
-          <CardTitle>Chemical Category Distribution</CardTitle>
-          <CardDescription>Registered active chemicals by category</CardDescription>
+          <CardTitle>{t("dashboard.chart.category")}</CardTitle>
+          <CardDescription>{t("dashboard.chart.categoryDescription")}</CardDescription>
         </CardHeader>
         <CardContent>
           <ChartMountGuard>
@@ -206,8 +204,8 @@ export function DashboardCharts({
       {/* 4. Inventory Status Distribution */}
       <Card className="xl:col-span-4">
         <CardHeader>
-          <CardTitle>Inventory Status Distribution</CardTitle>
-          <CardDescription>Health posture across registered chemicals</CardDescription>
+          <CardTitle>{t("dashboard.chart.status")}</CardTitle>
+          <CardDescription>{t("dashboard.chart.statusDescription")}</CardDescription>
         </CardHeader>
         <CardContent>
           <ChartMountGuard>
@@ -232,7 +230,7 @@ export function DashboardCharts({
                     borderColor: "#cbd5e1",
                   }}
                 />
-                <Bar dataKey="count" name="Chemicals" radius={[0, 4, 4, 0]}>
+                <Bar dataKey="count" name={t("dashboard.chart.chemicals")} radius={[0, 4, 4, 0]}>
                   {statusDistribution.map((entry) => (
                     <Cell key={entry.status} fill={entry.color} />
                   ))}
@@ -246,8 +244,8 @@ export function DashboardCharts({
       {/* 5. Monthly Consumption by Chemical */}
       <Card className="xl:col-span-4">
         <CardHeader>
-          <CardTitle>Monthly Consumption by Chemical</CardTitle>
-          <CardDescription>Top consumed chemicals per month</CardDescription>
+          <CardTitle>{t("dashboard.chart.monthlyChemical")}</CardTitle>
+          <CardDescription>{t("dashboard.chart.monthlyChemicalDescription")}</CardDescription>
         </CardHeader>
         <CardContent>
           <ChartMountGuard>

@@ -1,7 +1,9 @@
 import { ReportDefinition, UserRole } from "@/types";
+import { TranslationKey } from "@/lib/i18n/translations";
 
 export interface NavItemConfig {
   label: string;
+  labelKey: TranslationKey;
   href: string;
   iconKey:
     | "dashboard"
@@ -21,66 +23,77 @@ export interface NavItemConfig {
 export const SIDEBAR_NAV_ITEMS: NavItemConfig[] = [
   {
     label: "Dashboard",
+    labelKey: "nav.dashboard",
     href: "/dashboard",
     iconKey: "dashboard",
     roles: ["ADMIN", "QC_MANAGER", "STAFF", "VIEWER"],
   },
   {
     label: "Chemical Inventory",
+    labelKey: "nav.chemicals",
     href: "/chemicals",
     iconKey: "chemicals",
     roles: ["ADMIN", "QC_MANAGER", "STAFF", "VIEWER"],
   },
   {
     label: "Batch Management",
+    labelKey: "nav.batches",
     href: "/batches",
     iconKey: "batches",
     roles: ["ADMIN", "QC_MANAGER", "STAFF", "VIEWER"],
   },
   {
     label: "Stock Management",
+    labelKey: "nav.stock",
     href: "/stock",
     iconKey: "stock",
     roles: ["ADMIN", "QC_MANAGER", "STAFF", "VIEWER"],
   },
   {
     label: "Suppliers",
+    labelKey: "nav.suppliers",
     href: "/suppliers",
     iconKey: "suppliers",
     roles: ["ADMIN", "QC_MANAGER", "STAFF", "VIEWER"],
   },
   {
     label: "Alerts & Notifications",
+    labelKey: "nav.alerts",
     href: "/alerts",
     iconKey: "alerts",
     roles: ["ADMIN", "QC_MANAGER", "STAFF", "VIEWER"],
   },
   {
     label: "Reports & Analytics",
+    labelKey: "nav.reports",
     href: "/reports",
     iconKey: "reports",
     roles: ["ADMIN", "QC_MANAGER", "STAFF", "VIEWER"],
   },
   {
     label: "Employee Management",
+    labelKey: "nav.employees",
     href: "/employees",
     iconKey: "employees",
-    roles: ["ADMIN", "QC_MANAGER"],
+    roles: ["QC_MANAGER"],
   },
   {
     label: "Audit Logs",
+    labelKey: "nav.audit",
     href: "/audit",
     iconKey: "audit",
-    roles: ["ADMIN", "QC_MANAGER"],
+    roles: ["QC_MANAGER"],
   },
   {
     label: "Documents",
+    labelKey: "nav.documents",
     href: "/documents",
     iconKey: "documents",
     roles: ["ADMIN", "QC_MANAGER", "STAFF", "VIEWER"],
   },
   {
     label: "Settings",
+    labelKey: "nav.settings",
     href: "/settings",
     iconKey: "settings",
     roles: ["ADMIN", "QC_MANAGER", "STAFF", "VIEWER"],

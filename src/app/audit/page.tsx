@@ -13,9 +13,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/form-controls";
 import { formatDateTime } from "@/lib/utils/date";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 export default function AuditLogsPage() {
   const { auditLogs, employees, settings, permissions } = useInventory();
+  const { t } = useLanguage();
   const [search, setSearch] = useState("");
   const [employeeFilter, setEmployeeFilter] = useState("ALL");
   const [actionFilter, setActionFilter] = useState("ALL");
@@ -60,7 +62,7 @@ export default function AuditLogsPage() {
     },
     {
       key: "employeeName",
-      header: "Employee",
+      header: t("table.employee"),
       sortValue: (r) => r.employeeName,
       cell: (r) => (
         <div className="text-xs">
@@ -71,7 +73,7 @@ export default function AuditLogsPage() {
     },
     {
       key: "action",
-      header: "Action",
+      header: t("common.actions"),
       sortValue: (r) => r.action,
       cell: (r) => (
         <Badge variant="navy">{r.action.replace(/_/g, " ")}</Badge>
@@ -115,7 +117,7 @@ export default function AuditLogsPage() {
     },
     {
       key: "inspect",
-      header: "Details",
+      header: t("table.details"),
       align: "right",
       cell: (r) => (
         <Button
@@ -135,14 +137,14 @@ export default function AuditLogsPage() {
     <AppShell>
       {!permissions.canViewAuditLogs ? (
         <RoleRestrictedNotice
-          allowedRoles={["ADMIN", "QC_MANAGER"]}
+          allowedRoles={["QC_MANAGER"]}
           moduleName="Audit Logs"
         />
       ) : (
         <div className="space-y-5">
           <PageHeader
-            title="Immutable Audit Logs"
-            description="Tamper-evident chronological trail of inventory mutations, approvals, and user actions."
+            title={t("audit.title")}
+            description={t("audit.description")}
             actions={
               <Badge variant="neutral" className="px-3 py-1">
                 <Lock className="h-3 w-3" aria-hidden="true" />

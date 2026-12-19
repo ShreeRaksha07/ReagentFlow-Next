@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Building2, FileText, FlaskConical, Layers, Search, X } from "lucide-react";
 import { useInventory } from "@/lib/store/inventory-context";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 interface SearchHit {
   id: string;
@@ -16,6 +17,7 @@ interface SearchHit {
 export function GlobalSearch() {
   const router = useRouter();
   const { chemicals, batches, suppliers, documents } = useInventory();
+  const { t } = useLanguage();
   const [query, setQuery] = useState("");
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -139,7 +141,7 @@ export function GlobalSearch() {
             setQuery(e.target.value);
             setIsOpen(true);
           }}
-          placeholder="Search chemicals, batches, suppliers... (Ctrl+K)"
+          placeholder={t("search.placeholder")}
           aria-label="Global inventory search"
           spellCheck={false}
           className="h-9 w-full rounded-md border border-slate-200 bg-slate-50 pl-8 pr-8 text-sm text-slate-900 placeholder:text-slate-400 transition-colors focus:border-[#0f2942] focus:bg-white focus:outline-none"
@@ -167,7 +169,7 @@ export function GlobalSearch() {
         >
           {results.length === 0 ? (
             <div className="px-4 py-5 text-center text-xs text-slate-500">
-              No chemicals, batches, suppliers, or documents match &ldquo;{query}&rdquo;.
+              {t("search.noResults")} &ldquo;{query}&rdquo;.
             </div>
           ) : (
             <ul className="max-h-80 divide-y divide-slate-100 overflow-y-auto thin-scrollbar">

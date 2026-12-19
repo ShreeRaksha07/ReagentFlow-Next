@@ -13,9 +13,11 @@ import { SupplierFormDialog } from "@/components/suppliers/supplier-form-dialog"
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/form-controls";
 import { formatDisplayDate } from "@/lib/utils/date";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 export default function SuppliersPage() {
   const { suppliers, settings, permissions } = useInventory();
+  const { t } = useLanguage();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [formOpen, setFormOpen] = useState(false);
@@ -40,7 +42,7 @@ export default function SuppliersPage() {
   const columns: DataTableColumn<SupplierWithMetrics>[] = [
     {
       key: "name",
-      header: "Supplier",
+      header: t("table.supplier"),
       sortValue: (r) => r.name,
       cell: (r) => (
         <div>
@@ -111,7 +113,7 @@ export default function SuppliersPage() {
     },
     {
       key: "actions",
-      header: "Actions",
+      header: t("table.actions"),
       align: "right",
       cell: (r) => (
         <div className="flex items-center justify-end gap-1">
@@ -144,8 +146,8 @@ export default function SuppliersPage() {
     <AppShell>
       <div className="space-y-5">
         <PageHeader
-          title="Supplier Management"
-          description="Approved chemical vendors, delivery history, quality hold statuses, and procurement documentation."
+          title={t("suppliers.title")}
+          description={t("suppliers.description")}
           actions={
             permissions.canManageSuppliers && (
               <Button
@@ -155,7 +157,7 @@ export default function SuppliersPage() {
                 }}
               >
                 <Plus className="h-4 w-4" aria-hidden="true" />
-                Add Supplier
+                {t("suppliers.add")}
               </Button>
             )
           }
@@ -168,7 +170,7 @@ export default function SuppliersPage() {
           getRowId={(r) => r.id}
           searchValue={search}
           onSearchChange={setSearch}
-          searchPlaceholder="Search supplier name, code, contact..."
+          searchPlaceholder={t("suppliers.search")}
           pageSize={settings.employeePreferences.tablePageSize}
           filterControls={
             <Select
@@ -186,8 +188,8 @@ export default function SuppliersPage() {
           emptyState={
             <EmptyState
               icon={<Building2 className="h-5 w-5" aria-hidden="true" />}
-              title="No suppliers found"
-              description="Adjust your search or status filter."
+              title={t("common.noResults")}
+              description={t("suppliers.search")}
             />
           }
         />

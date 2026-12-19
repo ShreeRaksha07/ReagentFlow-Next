@@ -140,8 +140,9 @@ class RegisterSerializer(serializers.Serializer):
                         department=department,
                         role="STAFF",
                         is_email_verified=False,
-                        approval_status=User.ApprovalStatus.PENDING_EMAIL,
-                        is_active=False,
+                        registration_activation_pending=False,
+                        approval_status=User.ApprovalStatus.APPROVED,
+                        is_active=True,
                     )
             except IntegrityError:
                 if User.objects.filter(email__iexact=email).exists():
@@ -177,19 +178,14 @@ class EmailLoginSerializer(serializers.Serializer):
                 {"detail": "Invalid email or password."}
             )
 
-        if not user.is_email_verified:
+        if user.role == "ADMIN":
             raise serializers.ValidationError(
-                {"detail": "Please verify your email address before signing in."}
-            )
-
-        if user.approval_status == User.ApprovalStatus.PENDING_APPROVAL:
-            raise serializers.ValidationError(
-                {"detail": "Your account is awaiting Administrator approval."}
+                {"detail": "Administrator sign-in is temporarily unavailable."}
             )
 
         if user.approval_status == User.ApprovalStatus.REJECTED:
             raise serializers.ValidationError(
-                {"detail": "Your registration request was rejected. Contact your Administrator."}
+                {"detail": "This account was rejected and cannot sign in."}
             )
 
         if not user.is_active:
@@ -209,12 +205,28 @@ class ResendVerificationSerializer(serializers.Serializer):
     email = serializers.EmailField()
 
 
-class EmployeeRejectSerializer(serializers.Serializer):
-    reason = serializers.CharField(max_length=500, required=False, allow_blank=True, default="")
-
-
 class EmployeeRoleUpdateSerializer(serializers.Serializer):
-    role = serializers.ChoiceField(choices=User.ROLE_CHOICES)
+    role = serializers.ChoiceField(
+        choices=[
+            ("QC_MANAGER", "QC Manager"),
+            ("STAFF", "Staff"),
+            ("VIEWER", "Viewer"),
+        ]
+    )
+
+
+class EmployeeApprovalUpdateSerializer(serializers.Serializer):
+    approvalStatus = serializers.ChoiceField(
+        choices=[
+            User.ApprovalStatus.APPROVED,
+            User.ApprovalStatus.REJECTED,
+        ]
+    )
+    rejectionReason = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        max_length=500,
+    )
 
 
 class EmployeeStatusUpdateSerializer(serializers.Serializer):
@@ -327,3 +339,48 @@ class EmployeeSessionSerializer(serializers.ModelSerializer):
     def get_fullName(self, obj) -> str:
         full = f"{obj.user.first_name} {obj.user.last_name}".strip()
         return full or obj.user.username
+
+class PasswordResetRequestSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    new_password = serializers.CharField(write_only=True, min_length=8, max_length=128)
+    confirm_password = serializers.CharField(write_only=True, min_length=8, max_length=128)
+
+    def validate_email(self, value):
+        return value.strip().lower()
+
+    def validate(self, attrs):
+        email = attrs["email"]
+        new_password = attrs["new_password"]
+        confirm_password = attrs["confirm_password"]
+
+        if new_password != confirm_password:
+            raise serializers.ValidationError(
+                {"confirm_password": "New passwords do not match."}
+            )
+
+        user = User.objects.filter(email__iexact=email).first()
+        if user is None:
+            raise serializers.ValidationError(
+                {"email": "No employee account matches this corporate email address."}
+            )
+
+        from django.contrib.auth.password_validation import validate_password
+
+        validate_password(new_password, user=user)
+        attrs["user"] = user
+        return attrs
+
+
+class PasswordResetConfirmSerializer(serializers.Serializer):
+    token = serializers.CharField(trim_whitespace=True)
+    new_password = serializers.CharField(
+        write_only=True,
+        min_length=8,
+        max_length=128,
+    )
+
+    def validate_new_password(self, value):
+        from django.contrib.auth.password_validation import validate_password
+
+        validate_password(value)
+        return value

@@ -4,37 +4,49 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, CheckCircle2, Loader2, Mail, ShieldCheck } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Eye, EyeOff, Loader2 } from "lucide-react";
 import { forgotPasswordSchema, ForgotPasswordFormSchema } from "@/lib/validations/auth";
 import { authService } from "@/services";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { FieldError, Input, Label } from "@/components/ui/form-controls";
+import { Brand } from "@/components/layout/brand";
+import { useLanguage } from "@/lib/i18n/language-context";
+import { LanguageSelector } from "@/components/layout/language-selector";
 
 export default function ForgotPasswordPage() {
-  const [submittedMessage, setSubmittedMessage] = useState<string | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const { t } = useLanguage();
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
 
   const {
     register,
     handleSubmit,
+    reset,
     formState: { errors, isSubmitting },
   } = useForm<ForgotPasswordFormSchema>({
     resolver: zodResolver(forgotPasswordSchema),
-    defaultValues: { email: "", employeeId: "" },
+    defaultValues: { email: "", newPassword: "", confirmPassword: "" },
   });
 
   const onSubmit = async (values: ForgotPasswordFormSchema) => {
-    setErrorMsg(null);
+    if (isSubmitting) return;
+    setErrorMessage(null);
+    setSuccessMessage(null);
     try {
-      const res = await authService.requestPasswordReset(
+      const result = await authService.requestPasswordReset(
         values.email,
-        values.employeeId
+        values.newPassword,
+        values.confirmPassword
       );
-      setSubmittedMessage(res.message);
-    } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : "Unable to process password reset request."
+      reset({ email: "", newPassword: "", confirmPassword: "" });
+      setSuccessMessage(result.message);
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : "Unable to update the password."
       );
     }
   };
@@ -42,39 +54,39 @@ export default function ForgotPasswordPage() {
   return (
     <div className="flex min-h-screen flex-col justify-center bg-slate-50 px-4 py-10">
       <div className="mx-auto w-full max-w-md">
-        <div className="mb-6 flex items-center justify-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#0f2942] text-white">
-            <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <div>
-            <p className="text-base font-bold text-[#0f2942]">ReagentFlow</p>
-            <p className="text-[11px] text-slate-500">AvianPure Poultry QC</p>
-          </div>
+        <div className="mb-5 flex items-center justify-between gap-3">
+          <Link
+            href="/login"
+            className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-[#0f2942] hover:bg-slate-50"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            {t("common.backToSignIn")}
+          </Link>
+          <LanguageSelector />
+        </div>
+
+        <div className="mb-6 flex justify-center">
+          <Brand />
         </div>
 
         <Card>
           <CardContent className="p-6 sm:p-7">
-            <h1 className="text-lg font-bold text-slate-900">
-              Reset Employee Password
-            </h1>
+            <h1 className="text-lg font-bold text-slate-900">{t("forgot.title")}</h1>
             <p className="mt-1 text-xs leading-relaxed text-slate-500">
-              Verify your corporate email and Employee ID. Password resets are logged and
-              dispatched through the QC administration workflow.
+              {t("forgot.adminNotice")}
             </p>
 
-            {submittedMessage ? (
+            {successMessage ? (
               <div className="mt-5 space-y-4">
                 <div
                   role="status"
                   className="flex items-start gap-2.5 rounded-md border border-emerald-200 bg-emerald-50 p-3.5 text-xs text-emerald-900"
                 >
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
-                  <p className="leading-relaxed">{submittedMessage}</p>
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                  <p>{successMessage}</p>
                 </div>
                 <Link href="/login" className="block">
-                  <Button variant="default" className="w-full">
-                    Return to Employee Sign In
-                  </Button>
+                  <Button className="w-full">{t("forgot.returnSignIn")}</Button>
                 </Link>
               </div>
             ) : (
@@ -83,71 +95,80 @@ export default function ForgotPasswordPage() {
                 noValidate
                 className="mt-5 space-y-4"
               >
-                {errorMsg && (
+                {errorMessage && (
                   <p
                     role="alert"
                     className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
                   >
-                    {errorMsg}
+                    {errorMessage}
                   </p>
                 )}
 
                 <div>
-                  <Label htmlFor="reset-email" required>
-                    Corporate Email
-                  </Label>
+                  <Label htmlFor="reset-email" required>{t("forgot.registeredEmail")}</Label>
                   <Input
                     id="reset-email"
                     type="email"
                     autoComplete="email"
-                    spellCheck={false}
-                    placeholder="name@avianpure.com"
+                    placeholder="name@sakthipoultry.com"
                     hasError={Boolean(errors.email)}
-                    {...register("email")}
+                    {...register("email", {
+                      onChange: () => {
+                        setSuccessMessage(null);
+                        setErrorMessage(null);
+                      },
+                    })}
                   />
                   <FieldError message={errors.email?.message} />
                 </div>
 
                 <div>
-                  <Label htmlFor="reset-emp-id" required>
-                    Employee ID
-                  </Label>
+                  <Label htmlFor="reset-new-password" required>{t("forgot.newPassword")}</Label>
+                  <div className="relative">
+                    <Input
+                      id="reset-new-password"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete="new-password"
+                      hasError={Boolean(errors.newPassword)}
+                      className="pr-10"
+                      {...register("newPassword")}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((value) => !value)}
+                      className="absolute right-2.5 top-2 rounded p-0.5 text-slate-400"
+                      aria-label={showPassword ? "Hide passwords" : "Show passwords"}
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                  <FieldError message={errors.newPassword?.message} />
+                </div>
+
+                <div>
+                  <Label htmlFor="reset-confirm-password" required>{t("forgot.confirmPassword")}</Label>
                   <Input
-                    id="reset-emp-id"
-                    type="text"
-                    spellCheck={false}
-                    placeholder="e.g. EMP-1014"
-                    hasError={Boolean(errors.employeeId)}
-                    {...register("employeeId")}
+                    id="reset-confirm-password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    hasError={Boolean(errors.confirmPassword)}
+                    {...register("confirmPassword")}
                   />
-                  <FieldError message={errors.employeeId?.message} />
+                  <FieldError message={errors.confirmPassword?.message} />
                 </div>
 
                 <Button type="submit" className="w-full" disabled={isSubmitting}>
                   {isSubmitting ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                      Submitting Request...
+                      {t("forgot.updating")}
                     </>
                   ) : (
-                    <>
-                      <Mail className="h-4 w-4" aria-hidden="true" />
-                      Request Password Reset
-                    </>
+                    t("forgot.reset")
                   )}
                 </Button>
               </form>
             )}
-
-            <div className="mt-5 border-t border-slate-100 pt-4 text-center">
-              <Link
-                href="/login"
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-[#0f2942]"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                Back to Sign In
-              </Link>
-            </div>
           </CardContent>
         </Card>
       </div>

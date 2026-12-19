@@ -12,6 +12,7 @@ import {
 import { cn } from "@/lib/utils/cn";
 import { Input } from "@/components/ui/form-controls";
 import { Button } from "@/components/ui/button";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 export interface DataTableColumn<T> {
   key: string;
@@ -58,6 +59,7 @@ export function DataTable<T>({
   defaultSortDir = "ascending",
   onRowClick,
 }: DataTableProps<T>) {
+  const { t } = useLanguage();
   const captionId = useId();
   const [sortKey, setSortKey] = useState<string | null>(defaultSortKey ?? null);
   const [sortDir, setSortDir] = useState<"ascending" | "descending">(defaultSortDir);
@@ -95,7 +97,9 @@ export function DataTable<T>({
     setSortKey(col.key);
     setSortDir(nextDir);
     setPage(1);
-    setAnnouncement(`Sorted by ${col.header}, ${nextDir}, ${data.length} rows`);
+    setAnnouncement(
+      `${t("table.sortedBy")} ${col.header}, ${nextDir}, ${data.length} rows`
+    );
   };
 
   return (
@@ -115,8 +119,8 @@ export function DataTable<T>({
                   onSearchChange(e.target.value);
                   setPage(1);
                 }}
-                placeholder={searchPlaceholder ?? "Search records..."}
-                aria-label={searchPlaceholder ?? "Search records"}
+                placeholder={searchPlaceholder ?? t("table.searchPlaceholder")}
+                aria-label={searchPlaceholder ?? t("table.searchPlaceholder")}
                 className="pl-8"
                 spellCheck={false}
               />
@@ -138,7 +142,7 @@ export function DataTable<T>({
         <div className="p-8">
           {emptyState ?? (
             <p className="text-center text-sm text-slate-500">
-              No matching records found.
+              {t("common.noResults")}
             </p>
           )}
         </div>
@@ -179,7 +183,7 @@ export function DataTable<T>({
                         <button
                           type="button"
                           onClick={() => handleSort(col)}
-                          title={`Sort by ${col.header}`}
+                          title={`${t("table.sortBy")} ${col.header}`}
                           className={cn(
                             "flex min-h-[40px] w-full items-center gap-1.5 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#0f2942] cursor-pointer",
                             col.align === "right" && "justify-end",
@@ -238,7 +242,7 @@ export function DataTable<T>({
       {sortedData.length > 0 && (
         <div className="flex flex-col items-center justify-between gap-3 border-t border-slate-200 px-4 py-3 text-xs text-slate-600 sm:flex-row">
           <p>
-            Showing{" "}
+            {t("table.showing")}{" "}
             <span className="font-semibold text-slate-900">
               {(safePage - 1) * pageSize + 1}
             </span>
@@ -246,8 +250,9 @@ export function DataTable<T>({
             <span className="font-semibold text-slate-900">
               {Math.min(safePage * pageSize, sortedData.length)}
             </span>{" "}
-            of <span className="font-semibold text-slate-900">{sortedData.length}</span>{" "}
-            record{sortedData.length === 1 ? "" : "s"}
+            {t("table.of")}{" "}
+            <span className="font-semibold text-slate-900">{sortedData.length}</span>{" "}
+            {sortedData.length === 1 ? t("table.record") : t("table.records")}
           </p>
           <div className="flex items-center gap-1.5">
             <Button
@@ -255,22 +260,22 @@ export function DataTable<T>({
               size="sm"
               disabled={safePage <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              aria-label="Previous page"
+              aria-label={t("table.previous")}
             >
               <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              Prev
+              {t("table.previous")}
             </Button>
             <span className="px-2 font-medium text-slate-700">
-              Page {safePage} of {totalPages}
+              {t("table.page")} {safePage} {t("table.of")} {totalPages}
             </span>
             <Button
               variant="outline"
               size="sm"
               disabled={safePage >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              aria-label="Next page"
+              aria-label={t("table.next")}
             >
-              Next
+              {t("table.next")}
               <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
           </div>

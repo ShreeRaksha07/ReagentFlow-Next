@@ -6,10 +6,12 @@ import { Bell, CheckCheck, ExternalLink } from "lucide-react";
 import { useInventory } from "@/lib/store/inventory-context";
 import { AlertSeverityBadge } from "@/components/shared/status-badge";
 import { formatDisplayDate } from "@/lib/utils/date";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 export function NotificationsPopover() {
   const { alerts, unreadAlertCount, markAlertRead, markAllAlertsRead, settings } =
     useInventory();
+  const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -54,7 +56,7 @@ export function NotificationsPopover() {
           <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
             <div>
               <p className="text-xs font-semibold text-slate-900">
-                QC Inventory Alerts
+                {t("notifications.title")}
               </p>
               <p className="text-[11px] text-slate-500">
                 {unreadAlertCount} unread · {alerts.length} active
@@ -67,7 +69,7 @@ export function NotificationsPopover() {
                 className="inline-flex items-center gap-1 text-xs font-medium text-[#0f2942] hover:underline cursor-pointer"
               >
                 <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                Mark all read
+                {t("notifications.markAllRead")}
               </button>
             )}
           </div>
@@ -107,7 +109,7 @@ export function NotificationsPopover() {
                       }}
                       className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0f2942] hover:underline"
                     >
-                      View record
+                      {t("notifications.viewRecord")}
                       <ExternalLink className="h-3 w-3" aria-hidden="true" />
                     </Link>
                     {!alert.isRead && (
@@ -116,7 +118,7 @@ export function NotificationsPopover() {
                         onClick={() => markAlertRead(alert.id)}
                         className="text-[11px] text-slate-500 hover:text-slate-800 cursor-pointer"
                       >
-                        Mark read
+                        {t("notifications.markRead")}
                       </button>
                     )}
                   </div>
@@ -131,7 +133,7 @@ export function NotificationsPopover() {
               onClick={() => setOpen(false)}
               className="text-xs font-semibold text-[#0f2942] hover:underline"
             >
-              Open Notification Center →
+              {t("notifications.openCenter")} →
             </Link>
           </div>
         </div>

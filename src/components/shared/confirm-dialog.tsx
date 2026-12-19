@@ -4,6 +4,7 @@ import React from "react";
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { useLanguage } from "@/lib/i18n/language-context";
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -23,13 +24,16 @@ export function ConfirmDialog({
   onOpenChange,
   title,
   description,
-  confirmLabel = "Confirm",
-  cancelLabel = "Cancel",
+  confirmLabel,
+  cancelLabel,
   variant = "default",
   details,
   onConfirm,
   isSubmitting = false,
 }: ConfirmDialogProps) {
+  const { t } = useLanguage();
+  const resolvedConfirmLabel = confirmLabel ?? t("common.confirm");
+  const resolvedCancelLabel = cancelLabel ?? t("common.cancel");
   return (
     <Dialog
       open={open}
@@ -82,7 +86,7 @@ export function ConfirmDialog({
             disabled={isSubmitting}
             onClick={() => onOpenChange(false)}
           >
-            {cancelLabel}
+            {resolvedCancelLabel}
           </Button>
           <Button
             type="button"
@@ -92,7 +96,7 @@ export function ConfirmDialog({
               onConfirm();
             }}
           >
-            {isSubmitting ? "Processing..." : confirmLabel}
+            {isSubmitting ? t("common.processing") : resolvedConfirmLabel}
           </Button>
         </div>
       </div>
