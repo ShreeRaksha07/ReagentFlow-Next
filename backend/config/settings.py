@@ -21,6 +21,16 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
+
+def _parse_csv_env(name: str, default: list[str] | None = None) -> list[str]:
+    """Parse a comma-separated environment variable into a deduplicated list."""
+    raw = os.getenv(name, "")
+    if not raw.strip():
+        return list(default or [])
+    items = [item.strip() for item in raw.split(",") if item.strip()]
+    return list(dict.fromkeys(items))
+
+
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
@@ -34,13 +44,19 @@ SECRET_KEY = os.getenv("DJANGO_SECRET_KEY")
 if not SECRET_KEY:
     raise ValueError("DJANGO_SECRET_KEY is missing from .env")
 
-DEBUG = os.getenv("DJANGO_DEBUG", "True").lower() == "true"
+DEBUG = os.getenv("DJANGO_DEBUG", "False").lower() == "true"
 
-ALLOWED_HOSTS = [
-    "localhost",
-    "127.0.0.1",
-    "10.76.98.221",
-]
+ALLOWED_HOSTS = _parse_csv_env(
+    "DJANGO_ALLOWED_HOSTS",
+    [
+        "localhost",
+        "127.0.0.1",
+        "10.76.98.221",
+    ],
+)
+render_external_hostname = os.getenv("RENDER_EXTERNAL_HOSTNAME", "").strip()
+if render_external_hostname and render_external_hostname not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(render_external_hostname)
 
 
 
@@ -185,11 +201,16 @@ PASSWORD_RESET_EXPIRY_MINUTES = int(
 )
 AUTH_USER_MODEL = "accounts.User"
 
-CORS_ALLOWED_ORIGINS = [
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
-    "http://10.76.98.221:3000",
-]
+CORS_ALLOWED_ORIGINS = _parse_csv_env(
+    "CORS_ALLOWED_ORIGINS",
+    [
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "http://10.76.98.221:3000",
+    ],
+)
+if "http://localhost:3000" not in CORS_ALLOWED_ORIGINS:
+    CORS_ALLOWED_ORIGINS.append("http://localhost:3000")
 
 CORS_ALLOW_CREDENTIALS = True
 from corsheaders.defaults import default_headers
@@ -199,11 +220,16 @@ CORS_ALLOW_HEADERS = (
     "x-device-id",
 )
 
-CSRF_TRUSTED_ORIGINS = [
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
-    "http://10.76.98.221:3000",
-]
+CSRF_TRUSTED_ORIGINS = _parse_csv_env(
+    "CSRF_TRUSTED_ORIGINS",
+    [
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "http://10.76.98.221:3000",
+    ],
+)
+if "http://localhost:3000" not in CSRF_TRUSTED_ORIGINS:
+    CSRF_TRUSTED_ORIGINS.append("http://localhost:3000")
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
