@@ -124,7 +124,7 @@ export default function SettingsPage() {
 
   const isAdmin = permissions.canManageSettings;
 
-  const handleSaveAll = () => {
+  const handleSaveAll = async () => {
     setThresholdError(null);
     const { criticalDays, warningDays, advisoryDays } = draft.expiryThresholds;
     if (
@@ -140,13 +140,21 @@ export default function SettingsPage() {
       return;
     }
 
-    updateSettings(draft);
-    addToast({
-      title: "Settings Saved",
-      description:
-        "Configuration updated. Expiry badges and alert derivations reflect the new thresholds.",
-      variant: "success",
-    });
+    try {
+      await updateSettings(draft);
+      addToast({
+        title: "Settings Saved",
+        description:
+          "Configuration updated. Expiry badges and alert derivations reflect the new thresholds.",
+        variant: "success",
+      });
+    } catch (err) {
+      addToast({
+        title: "Save Failed",
+        description: err instanceof Error ? err.message : "Unable to save settings.",
+        variant: "error",
+      });
+    }
   };
 
   return (

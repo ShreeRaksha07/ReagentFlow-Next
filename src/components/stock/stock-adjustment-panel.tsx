@@ -94,10 +94,10 @@ export function StockAdjustmentPanel() {
     setPendingSubmit(values);
   };
 
-  const handleConfirmSubmit = () => {
+  const handleConfirmSubmit = async () => {
     if (!pendingSubmit) return;
     try {
-      const tx = submitStockAdjustment({
+      const tx = await submitStockAdjustment({
         batchId: pendingSubmit.batchId,
         adjustedQuantity: Number(pendingSubmit.adjustedQuantity),
         reason: pendingSubmit.reason,
@@ -435,15 +435,23 @@ export function StockAdjustmentPanel() {
               ]
             : undefined
         }
-        onConfirm={() => {
+        onConfirm={async () => {
           if (!reviewTarget) return;
-          reviewStockAdjustment(reviewTarget.tx.id, reviewTarget.decision);
-          addToast({
-            title: `Adjustment ${reviewTarget.decision}`,
-            description: `${reviewTarget.tx.transactionCode} marked as ${reviewTarget.decision}.`,
-            variant: reviewTarget.decision === "Approved" ? "success" : "info",
-          });
-          setReviewTarget(null);
+          try {
+            await reviewStockAdjustment(reviewTarget.tx.id, reviewTarget.decision);
+            addToast({
+              title: `Adjustment ${reviewTarget.decision}`,
+              description: `${reviewTarget.tx.transactionCode} marked as ${reviewTarget.decision}.`,
+              variant: reviewTarget.decision === "Approved" ? "success" : "info",
+            });
+            setReviewTarget(null);
+          } catch (err) {
+            addToast({
+              title: "Review Failed",
+              description: err instanceof Error ? err.message : "Unable to review adjustment.",
+              variant: "error",
+            });
+          }
         }}
       />
     </div>

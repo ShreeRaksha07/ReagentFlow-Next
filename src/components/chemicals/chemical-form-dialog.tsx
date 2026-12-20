@@ -92,7 +92,7 @@ export function ChemicalFormDialog({
     (d) => d.category === "Safety Data Sheets (SDS)"
   );
 
-  const onSubmit = (values: ChemicalSchema) => {
+  const onSubmit = async (values: ChemicalSchema) => {
     const duplicateCode = chemicals.find(
       (c) =>
         c.code.toLowerCase() === values.code.toLowerCase() &&
@@ -106,22 +106,30 @@ export function ChemicalFormDialog({
       return;
     }
 
-    if (editingChemical) {
-      updateChemical(editingChemical.id, values);
+    try {
+      if (editingChemical) {
+        await updateChemical(editingChemical.id, values);
+        addToast({
+          title: "Chemical Master Updated",
+          description: `${values.name} (${values.code}) saved.`,
+          variant: "success",
+        });
+      } else {
+        await addChemical(values);
+        addToast({
+          title: "Chemical Registered",
+          description: `${values.name} (${values.code}) added to inventory master.`,
+          variant: "success",
+        });
+      }
+      onOpenChange(false);
+    } catch (err) {
       addToast({
-        title: "Chemical Master Updated",
-        description: `${values.name} (${values.code}) saved.`,
-        variant: "success",
-      });
-    } else {
-      addChemical(values);
-      addToast({
-        title: "Chemical Registered",
-        description: `${values.name} (${values.code}) added to inventory master.`,
-        variant: "success",
+        title: "Save Failed",
+        description: err instanceof Error ? err.message : "Unable to save chemical.",
+        variant: "error",
       });
     }
-    onOpenChange(false);
   };
 
   return (

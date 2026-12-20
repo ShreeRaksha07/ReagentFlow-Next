@@ -91,7 +91,7 @@ export function BatchFormDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, defaultChemicalId]);
 
-  const onSubmit = (values: BatchSchema) => {
+  const onSubmit = async (values: BatchSchema) => {
     const dup = batches.find(
       (b) =>
         b.chemicalId === values.chemicalId &&
@@ -105,13 +105,21 @@ export function BatchFormDialog({
       return;
     }
 
-    const created = registerBatch(values);
-    addToast({
-      title: "Batch Registered",
-      description: `Lot ${created.batchNumber} (${created.receivedQuantity} ${created.unit}) added and logged in Stock-In.`,
-      variant: "success",
-    });
-    onOpenChange(false);
+    try {
+      const created = await registerBatch(values);
+      addToast({
+        title: "Batch Registered",
+        description: `Lot ${created.batchNumber} (${created.receivedQuantity} ${created.unit}) added and logged in Stock-In.`,
+        variant: "success",
+      });
+      onOpenChange(false);
+    } catch (err) {
+      addToast({
+        title: "Batch Registration Failed",
+        description: err instanceof Error ? err.message : "Unable to register batch.",
+        variant: "error",
+      });
+    }
   };
 
   return (

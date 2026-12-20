@@ -150,28 +150,28 @@ interface InventoryContextValue {
   logout: () => void;
 
   // Chemical operations
-  addChemical: (values: ChemicalFormValues) => Chemical;
-  updateChemical: (id: string, values: ChemicalFormValues) => void;
-  toggleArchiveChemical: (id: string) => void;
+  addChemical: (values: ChemicalFormValues) => Promise<Chemical>;
+  updateChemical: (id: string, values: ChemicalFormValues) => Promise<void>;
+  toggleArchiveChemical: (id: string) => Promise<void>;
 
   // Batch operations
-  registerBatch: (values: BatchFormValues) => Batch;
-  toggleQuarantineBatch: (id: string, reason?: string) => void;
+  registerBatch: (values: BatchFormValues) => Promise<Batch>;
+  toggleQuarantineBatch: (id: string, reason?: string) => Promise<void>;
 
   // Stock operations
-  performStockIn: (payload: StockInPayload) => { batch: Batch; transaction: StockTransaction };
-  performStockOut: (payload: StockOutPayload) => StockTransaction[];
-  submitStockAdjustment: (payload: StockAdjustmentPayload) => StockTransaction;
-  reviewStockAdjustment: (transactionId: string, decision: "Approved" | "Rejected", note?: string) => void;
+  performStockIn: (payload: StockInPayload) => Promise<{ batch: Batch; transaction: StockTransaction }>;
+  performStockOut: (payload: StockOutPayload) => Promise<StockTransaction[]>;
+  submitStockAdjustment: (payload: StockAdjustmentPayload) => Promise<StockTransaction>;
+  reviewStockAdjustment: (transactionId: string, decision: "Approved" | "Rejected", note?: string) => Promise<void>;
 
   // Supplier operations
-  addSupplier: (values: SupplierFormValues) => Supplier;
-  updateSupplier: (id: string, values: SupplierFormValues) => void;
+  addSupplier: (values: SupplierFormValues) => Promise<Supplier>;
+  updateSupplier: (id: string, values: SupplierFormValues) => Promise<void>;
 
   // Alert operations
-  markAlertRead: (alertId: string) => void;
-  markAllAlertsRead: () => void;
-  acknowledgeAlert: (alertId: string) => void;
+  markAlertRead: (alertId: string) => Promise<void>;
+  markAllAlertsRead: () => Promise<void>;
+  acknowledgeAlert: (alertId: string) => Promise<void>;
 
   // Employee operations
   addEmployee: (values: EmployeeFormValues) => Employee;
@@ -184,11 +184,11 @@ interface InventoryContextValue {
   ) => Promise<void>;
 
   // Document operations
-  uploadDocument: (values: DocumentUploadValues) => InventoryDocument;
-  deleteDocument: (id: string) => void;
+  uploadDocument: (values: DocumentUploadValues) => Promise<InventoryDocument>;
+  deleteDocument: (id: string) => Promise<void>;
 
   // Settings & demo management
-  updateSettings: (next: SystemSettings) => void;
+  updateSettings: (next: SystemSettings) => Promise<void>;
   resetDemoData: () => void;
 }
 
@@ -248,11 +248,9 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener(AUTH_SESSION_CLEARED_EVENT, handleCleared);
   }, []);
 
-  // Load live data from Django REST API when mock mode is disabled and user is authenticated
-  useEffect(() => {
-    if (API_CONFIG.useMockData || !isHydrated || !session?.accessToken) return;
-    let active = true;
-    Promise.allSettled([
+  const refreshLiveData = useCallback(async () => {
+    if (API_CONFIG.useMockData || !session?.accessToken) return;
+    const results = await Promise.allSettled([
       chemicalService.list(),
       batchService.list(),
       stockService.listTransactions(),
@@ -262,28 +260,29 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
       documentService.list(),
       settingsService.get(),
       alertService.list(),
-    ]).then((results) => {
-      if (!active) return;
-      const [chem, bat, tx, sup, emp, aud, doc, setRes, alrt] = results;
-      setDb((prev) => ({
-        chemicals: chem.status === "fulfilled" ? chem.value : prev.chemicals,
-        batches: bat.status === "fulfilled" ? bat.value : prev.batches,
-        transactions: tx.status === "fulfilled" ? tx.value : prev.transactions,
-        suppliers: sup.status === "fulfilled" ? sup.value : prev.suppliers,
-        employees: emp.status === "fulfilled" ? emp.value : prev.employees,
-        auditLogs: aud.status === "fulfilled" ? aud.value : prev.auditLogs,
-        documents: doc.status === "fulfilled" ? doc.value : prev.documents,
-        settings:
-          setRes.status === "fulfilled"
-            ? { ...INITIAL_SETTINGS, ...setRes.value }
-            : prev.settings,
-        alertState: alrt.status === "fulfilled" ? alrt.value : prev.alertState,
-      }));
-    });
-    return () => {
-      active = false;
-    };
-  }, [isHydrated, session?.accessToken]);
+    ]);
+    const [chem, bat, tx, sup, emp, aud, doc, setRes, alrt] = results;
+    setDb((prev) => ({
+      chemicals: chem.status === "fulfilled" ? chem.value : prev.chemicals,
+      batches: bat.status === "fulfilled" ? bat.value : prev.batches,
+      transactions: tx.status === "fulfilled" ? tx.value : prev.transactions,
+      suppliers: sup.status === "fulfilled" ? sup.value : prev.suppliers,
+      employees: emp.status === "fulfilled" ? emp.value : prev.employees,
+      auditLogs: aud.status === "fulfilled" ? aud.value : prev.auditLogs,
+      documents: doc.status === "fulfilled" ? doc.value : prev.documents,
+      settings:
+        setRes.status === "fulfilled"
+          ? { ...INITIAL_SETTINGS, ...setRes.value }
+          : prev.settings,
+      alertState: alrt.status === "fulfilled" ? alrt.value : prev.alertState,
+    }));
+  }, [session?.accessToken]);
+
+  // Load live data from Django REST API when mock mode is disabled and user is authenticated
+  useEffect(() => {
+    if (API_CONFIG.useMockData || !isHydrated || !session?.accessToken) return;
+    void refreshLiveData();
+  }, [isHydrated, session?.accessToken, refreshLiveData]);
 
   useEffect(() => {
     if (!isHydrated || !API_CONFIG.useMockData) return;
@@ -493,7 +492,17 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
 
   // Chemical methods
   const addChemical = useCallback(
-    (values: ChemicalFormValues): Chemical => {
+    async (values: ChemicalFormValues): Promise<Chemical> => {
+      if (!API_CONFIG.useMockData) {
+        const created = await chemicalService.create(values);
+        setDb((prev) => ({
+          ...prev,
+          chemicals: [created, ...prev.chemicals],
+        }));
+        void refreshLiveData();
+        return created;
+      }
+
       const now = new Date().toISOString();
       const created: Chemical = {
         ...values,
@@ -520,11 +529,21 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
       }));
       return created;
     },
-    [createAuditEntry]
+    [createAuditEntry, refreshLiveData]
   );
 
   const updateChemical = useCallback(
-    (id: string, values: ChemicalFormValues) => {
+    async (id: string, values: ChemicalFormValues) => {
+      if (!API_CONFIG.useMockData) {
+        const updated = await chemicalService.update(id, values);
+        setDb((prev) => ({
+          ...prev,
+          chemicals: prev.chemicals.map((c) => (c.id === id ? updated : c)),
+        }));
+        void refreshLiveData();
+        return;
+      }
+
       setDb((prev) => {
         const existing = prev.chemicals.find((c) => c.id === id);
         if (!existing) return prev;
@@ -549,11 +568,23 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
         };
       });
     },
-    [createAuditEntry]
+    [createAuditEntry, refreshLiveData]
   );
 
   const toggleArchiveChemical = useCallback(
-    (id: string) => {
+    async (id: string) => {
+      if (!API_CONFIG.useMockData) {
+        const target = db.chemicals.find((c) => c.id === id);
+        if (!target) return;
+        const updated = await chemicalService.toggleArchive(id, !target.isArchived);
+        setDb((prev) => ({
+          ...prev,
+          chemicals: prev.chemicals.map((c) => (c.id === id ? updated : c)),
+        }));
+        void refreshLiveData();
+        return;
+      }
+
       setDb((prev) => {
         const target = prev.chemicals.find((c) => c.id === id);
         if (!target) return prev;
@@ -580,12 +611,21 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
         };
       });
     },
-    [createAuditEntry]
+    [createAuditEntry, db.chemicals, refreshLiveData]
   );
 
   // Batch methods
   const registerBatch = useCallback(
-    (values: BatchFormValues): Batch => {
+    async (values: BatchFormValues): Promise<Batch> => {
+      if (!API_CONFIG.useMockData) {
+        const created = await batchService.create(values);
+        setDb((prev) => ({
+          ...prev,
+          batches: [created, ...prev.batches],
+        }));
+        void refreshLiveData();
+        return created;
+      }
       const now = new Date().toISOString();
       const chemForUnit = db.chemicals.find((c) => c.id === values.chemicalId);
       const unit = chemForUnit?.unit ?? values.unit;
@@ -663,11 +703,26 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
 
       return created;
     },
-    [createAuditEntry, currentUser, db.chemicals]
+    [createAuditEntry, currentUser, db.chemicals, refreshLiveData]
   );
 
   const toggleQuarantineBatch = useCallback(
-    (id: string, reason?: string) => {
+    async (id: string, reason?: string) => {
+      if (!API_CONFIG.useMockData) {
+        const target = db.batches.find((b) => b.id === id);
+        if (!target) return;
+        const updated = await batchService.toggleQuarantine(
+          id,
+          !target.isQuarantined,
+          reason
+        );
+        setDb((prev) => ({
+          ...prev,
+          batches: prev.batches.map((b) => (b.id === id ? updated : b)),
+        }));
+        void refreshLiveData();
+        return;
+      }
       setDb((prev) => {
         const target = prev.batches.find((b) => b.id === id);
         if (!target) return prev;
@@ -703,12 +758,20 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
         };
       });
     },
-    [createAuditEntry]
+    [createAuditEntry, db.batches, refreshLiveData]
   );
 
   // Stock operations
   const performStockIn = useCallback(
-    (payload: StockInPayload) => {
+    async (payload: StockInPayload) => {
+      if (!API_CONFIG.useMockData) {
+        const res = await stockService.submitStockIn(payload);
+        await refreshLiveData();
+        return {
+          batch: res.batch as Batch,
+          transaction: res.transaction,
+        };
+      }
       const now = new Date().toISOString();
       const chem = db.chemicals.find((c) => c.id === payload.chemicalId);
       const unit = chem?.unit ?? "L";
@@ -817,11 +880,16 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
 
       return { batch: resultBatch, transaction: resultTx };
     },
-    [createAuditEntry, currentUser, db.batches, db.chemicals, db.transactions.length]
+    [createAuditEntry, currentUser, db.batches, db.chemicals, db.transactions.length, refreshLiveData]
   );
 
   const performStockOut = useCallback(
-    (payload: StockOutPayload) => {
+    async (payload: StockOutPayload) => {
+      if (!API_CONFIG.useMockData) {
+        const created = await stockService.submitStockOut(payload);
+        await refreshLiveData();
+        return created;
+      }
       const now = new Date().toISOString();
       const refToday = getTodayIso();
       const chem = db.chemicals.find((c) => c.id === payload.chemicalId);
@@ -917,11 +985,16 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
 
       return createdTxs;
     },
-    [createAuditEntry, currentUser, db.batches, db.chemicals, db.settings.expiryThresholds, db.suppliers, db.transactions.length]
+    [createAuditEntry, currentUser, db.batches, db.chemicals, db.settings.expiryThresholds, db.suppliers, db.transactions.length, refreshLiveData]
   );
 
   const submitStockAdjustment = useCallback(
-    (payload: StockAdjustmentPayload) => {
+    async (payload: StockAdjustmentPayload) => {
+      if (!API_CONFIG.useMockData) {
+        const created = await stockService.submitAdjustment(payload);
+        await refreshLiveData();
+        return created;
+      }
       const now = new Date().toISOString();
       const refToday = getTodayIso();
       const batch = db.batches.find((b) => b.id === payload.batchId);
@@ -986,11 +1059,16 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
 
       return createdTx;
     },
-    [createAuditEntry, currentUser, db.batches, db.chemicals, db.transactions.length]
+    [createAuditEntry, currentUser, db.batches, db.chemicals, db.transactions.length, refreshLiveData]
   );
 
   const reviewStockAdjustment = useCallback(
-    (transactionId: string, decision: "Approved" | "Rejected", note?: string) => {
+    async (transactionId: string, decision: "Approved" | "Rejected", note?: string) => {
+      if (!API_CONFIG.useMockData) {
+        await stockService.reviewAdjustment(transactionId, decision, note);
+        await refreshLiveData();
+        return;
+      }
       const now = new Date().toISOString();
       setDb((prev) => {
         const tx = prev.transactions.find((t) => t.id === transactionId);
@@ -1045,12 +1123,21 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
         };
       });
     },
-    [createAuditEntry, currentUser]
+    [createAuditEntry, currentUser, refreshLiveData]
   );
 
   // Supplier methods
   const addSupplier = useCallback(
-    (values: SupplierFormValues): Supplier => {
+    async (values: SupplierFormValues): Promise<Supplier> => {
+      if (!API_CONFIG.useMockData) {
+        const created = await supplierService.create(values);
+        setDb((prev) => ({
+          ...prev,
+          suppliers: [created, ...prev.suppliers],
+        }));
+        void refreshLiveData();
+        return created;
+      }
       const now = new Date().toISOString();
       const created: Supplier = {
         ...values,
@@ -1076,11 +1163,20 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
       }));
       return created;
     },
-    [createAuditEntry]
+    [createAuditEntry, refreshLiveData]
   );
 
   const updateSupplier = useCallback(
-    (id: string, values: SupplierFormValues) => {
+    async (id: string, values: SupplierFormValues) => {
+      if (!API_CONFIG.useMockData) {
+        const updated = await supplierService.update(id, values);
+        setDb((prev) => ({
+          ...prev,
+          suppliers: prev.suppliers.map((s) => (s.id === id ? updated : s)),
+        }));
+        void refreshLiveData();
+        return;
+      }
       setDb((prev) => {
         const existing = prev.suppliers.find((s) => s.id === id);
         if (!existing) return prev;
@@ -1104,7 +1200,7 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
         };
       });
     },
-    [createAuditEntry]
+    [createAuditEntry, refreshLiveData]
   );
 
   // Alert methods
@@ -1122,9 +1218,17 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
   );
 
   const markAlertRead = useCallback(
-    (alertId: string) => {
+    async (alertId: string) => {
       const target = alerts.find((a) => a.id === alertId);
       if (!target) return;
+      if (!API_CONFIG.useMockData && !alertId.startsWith("alrt-")) {
+        const updated = await alertService.markRead(alertId);
+        setDb((prev) => ({
+          ...prev,
+          alertState: upsertAlertState(prev, updated, { isRead: true }),
+        }));
+        return;
+      }
       setDb((prev) => ({
         ...prev,
         alertState: upsertAlertState(prev, target, { isRead: true }),
@@ -1133,7 +1237,10 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
     [alerts, upsertAlertState]
   );
 
-  const markAllAlertsRead = useCallback(() => {
+  const markAllAlertsRead = useCallback(async () => {
+    if (!API_CONFIG.useMockData) {
+      await alertService.markAllRead();
+    }
     setDb((prev) => {
       const merged = new Map(prev.alertState.map((a) => [a.dedupeKey, a]));
       for (const a of alerts) {
@@ -1144,9 +1251,23 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
   }, [alerts]);
 
   const acknowledgeAlert = useCallback(
-    (alertId: string) => {
+    async (alertId: string) => {
       const target = alerts.find((a) => a.id === alertId);
       if (!target) return;
+      if (!API_CONFIG.useMockData && !alertId.startsWith("alrt-")) {
+        const updated = await alertService.acknowledge(alertId);
+        setDb((prev) => ({
+          ...prev,
+          alertState: upsertAlertState(prev, updated, {
+            isRead: true,
+            isAcknowledged: true,
+            acknowledgedByName: updated.acknowledgedByName,
+            acknowledgedAt: updated.acknowledgedAt,
+          }),
+        }));
+        void refreshLiveData();
+        return;
+      }
       const now = new Date().toISOString();
       setDb((prev) => ({
         ...prev,
@@ -1170,7 +1291,7 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
         ],
       }));
     },
-    [alerts, createAuditEntry, currentUser, upsertAlertState]
+    [alerts, createAuditEntry, currentUser, refreshLiveData, upsertAlertState]
   );
 
   // Employee methods
@@ -1200,7 +1321,7 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
       }));
       return created;
     },
-    [createAuditEntry]
+    [createAuditEntry, refreshLiveData]
   );
 
   const updateEmployee = useCallback(
@@ -1315,7 +1436,16 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
 
   // Document methods
   const uploadDocument = useCallback(
-    (values: DocumentUploadValues): InventoryDocument => {
+    async (values: DocumentUploadValues): Promise<InventoryDocument> => {
+      if (!API_CONFIG.useMockData) {
+        const created = await documentService.upload(values);
+        setDb((prev) => ({
+          ...prev,
+          documents: [created, ...prev.documents],
+        }));
+        void refreshLiveData();
+        return created;
+      }
       const chem = db.chemicals.find((c) => c.id === values.chemicalId);
       const bat = db.batches.find((b) => b.id === values.batchId);
       const sup = db.suppliers.find((s) => s.id === values.supplierId);
@@ -1350,11 +1480,20 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
       }));
       return created;
     },
-    [createAuditEntry, currentUser, db.batches, db.chemicals, db.suppliers]
+    [createAuditEntry, currentUser, db.batches, db.chemicals, db.suppliers, refreshLiveData]
   );
 
   const deleteDocument = useCallback(
-    (id: string) => {
+    async (id: string) => {
+      if (!API_CONFIG.useMockData) {
+        await documentService.remove(id);
+        setDb((prev) => ({
+          ...prev,
+          documents: prev.documents.filter((d) => d.id !== id),
+        }));
+        void refreshLiveData();
+        return;
+      }
       setDb((prev) => {
         const existing = prev.documents.find((d) => d.id === id);
         if (!existing) return prev;
@@ -1376,12 +1515,21 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
         };
       });
     },
-    [createAuditEntry]
+    [createAuditEntry, refreshLiveData]
   );
 
   // Settings
   const updateSettings = useCallback(
-    (next: SystemSettings) => {
+    async (next: SystemSettings) => {
+      if (!API_CONFIG.useMockData) {
+        const saved = await settingsService.update(next);
+        setDb((prev) => ({
+          ...prev,
+          settings: saved,
+        }));
+        void refreshLiveData();
+        return;
+      }
       setDb((prev) => ({
         ...prev,
         settings: next,
@@ -1399,7 +1547,7 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
         ],
       }));
     },
-    [createAuditEntry]
+    [createAuditEntry, refreshLiveData]
   );
 
   const resetDemoData = useCallback(() => {

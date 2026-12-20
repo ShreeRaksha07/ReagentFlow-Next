@@ -156,21 +156,17 @@ export default function DocumentsPage() {
       file: pickedFile?.file,
     };
 
-    if (!isMockMode) {
-      try {
-        await documentService.upload(payload);
-      } catch (err) {
-        addToast({
-          title: "Upload Failed",
-          description:
-            err instanceof Error ? err.message : "Unable to upload document to backend.",
-          variant: "error",
-        });
-        return;
-      }
+    try {
+      await uploadDocument(payload);
+    } catch (err) {
+      addToast({
+        title: "Upload Failed",
+        description:
+          err instanceof Error ? err.message : "Unable to upload document to backend.",
+        variant: "error",
+      });
+      return;
     }
-
-    uploadDocument(payload);
 
     addToast({
       title: "Document Uploaded",
@@ -586,29 +582,25 @@ export default function DocumentsPage() {
           variant="destructive"
           onConfirm={async () => {
             if (!deleteTarget) return;
-            if (!isMockMode) {
-              try {
-                await documentService.remove(deleteTarget.id);
-              } catch (err) {
-                addToast({
-                  title: "Delete Failed",
-                  description:
-                    err instanceof Error ? err.message : "Unable to delete document from backend.",
-                  variant: "error",
-                });
-                return;
+            try {
+              await deleteDocument(deleteTarget.id);
+              if (deleteTarget.objectUrl) {
+                URL.revokeObjectURL(deleteTarget.objectUrl);
               }
+              addToast({
+                title: "Document Removed",
+                description: `${deleteTarget.name} deleted.`,
+                variant: "info",
+              });
+              setDeleteTarget(null);
+            } catch (err) {
+              addToast({
+                title: "Delete Failed",
+                description:
+                  err instanceof Error ? err.message : "Unable to delete document from backend.",
+                variant: "error",
+              });
             }
-            if (deleteTarget.objectUrl) {
-              URL.revokeObjectURL(deleteTarget.objectUrl);
-            }
-            deleteDocument(deleteTarget.id);
-            addToast({
-              title: "Document Removed",
-              description: `${deleteTarget.name} deleted.`,
-              variant: "info",
-            });
-            setDeleteTarget(null);
           }}
         />
       </div>

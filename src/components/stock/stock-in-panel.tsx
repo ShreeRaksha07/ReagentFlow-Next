@@ -82,10 +82,10 @@ export function StockInPanel({ defaultChemicalId }: { defaultChemicalId?: string
     setPendingValues(values);
   };
 
-  const handleConfirm = () => {
+  const handleConfirm = async () => {
     if (!pendingValues) return;
     try {
-      const res = performStockIn({
+      const res = await performStockIn({
         chemicalId: pendingValues.chemicalId,
         mode: pendingValues.mode,
         batchId: pendingValues.batchId,

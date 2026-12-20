@@ -79,7 +79,7 @@ export function SupplierFormDialog({
     }
   }, [open, editingSupplier, reset]);
 
-  const onSubmit = (values: SupplierFormSchema) => {
+  const onSubmit = async (values: SupplierFormSchema) => {
     const dup = suppliers.find(
       (s) =>
         s.code.toLowerCase() === values.code.toLowerCase() &&
@@ -93,22 +93,30 @@ export function SupplierFormDialog({
       return;
     }
 
-    if (editingSupplier) {
-      updateSupplier(editingSupplier.id, values);
+    try {
+      if (editingSupplier) {
+        await updateSupplier(editingSupplier.id, values);
+        addToast({
+          title: "Supplier Updated",
+          description: `${values.name} (${values.code}) updated.`,
+          variant: "success",
+        });
+      } else {
+        await addSupplier(values);
+        addToast({
+          title: "Supplier Added",
+          description: `${values.name} (${values.code}) added to approved vendor directory.`,
+          variant: "success",
+        });
+      }
+      onOpenChange(false);
+    } catch (err) {
       addToast({
-        title: "Supplier Updated",
-        description: `${values.name} (${values.code}) updated.`,
-        variant: "success",
-      });
-    } else {
-      addSupplier(values);
-      addToast({
-        title: "Supplier Added",
-        description: `${values.name} (${values.code}) added to approved vendor directory.`,
-        variant: "success",
+        title: "Save Failed",
+        description: err instanceof Error ? err.message : "Unable to save supplier.",
+        variant: "error",
       });
     }
-    onOpenChange(false);
   };
 
   return (

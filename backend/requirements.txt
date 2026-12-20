@@ -7,3 +7,4 @@ dj-database-url>=3,<4
 python-dotenv==1.2.4
 psycopg==3.3.8
 psycopg-binary==3.3.8
+supabase==2.34.3

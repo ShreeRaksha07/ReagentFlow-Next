@@ -169,10 +169,10 @@ export function StockOutPanel({ defaultChemicalId }: { defaultChemicalId?: strin
     setPendingSubmit({ values, allocations });
   };
 
-  const handleConfirm = () => {
+  const handleConfirm = async () => {
     if (!pendingSubmit) return;
     try {
-      const created = performStockOut({
+      const created = await performStockOut({
         chemicalId: pendingSubmit.values.chemicalId,
         requiredQuantity: Number(pendingSubmit.values.requiredQuantity),
         allocations: pendingSubmit.allocations,
